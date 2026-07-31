@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07131a">
+  <title>澜境 · 水利数字孪生综合态势平台</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="boot" class="boot-screen">
+    <div class="boot-mark"><i></i><i></i><i></i></div>
+    <p>澜境流域数字底座</p>
+    <div class="boot-track"><span></span></div>
+    <small>正在接入遥测节点与三维场景</small>
+  </div>
+
+  <div class="dashboard">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-symbol"><span></span></div>
+        <div>
+          <h1>澜境水利数字孪生</h1>
+          <p>LANJING HYDRAULIC DIGITAL TWIN</p>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="active" data-page="overview">综合态势</button>
+        <button data-page="dispatch">防洪调度</button>
+        <button data-page="engineering">工程运行</button>
+        <button data-page="hydrology">水雨情势</button>
+        <button data-page="inspection">智能巡检</button>
+      </nav>
+      <div class="system-meta">
+        <div class="weather"><span class="weather-icon">◒</span><b>24℃</b><small>阵雨转阴 · 东南风2级</small></div>
+        <div class="datetime"><b id="clock">14:36:08</b><small id="date">2026年07月29日 星期三</small></div>
+        <button class="icon-btn" id="fullscreenBtn" title="全屏">⛶</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="side-panel left-panel">
+        <section class="panel overview">
+          <div class="panel-title"><span>流域运行概览</span><small>BASIN OVERVIEW</small></div>
+          <div class="overview-grid">
+            <div class="metric primary"><span class="metric-icon">水位</span><p>坝前水位</p><strong id="upstream">172.42</strong><em>m</em><small><i>↑</i> 0.08m / 1h</small></div>
+            <div class="metric"><p>入库流量</p><strong id="inflow">428</strong><em>m³/s</em><small>较昨日 <i>+4.6%</i></small></div>
+            <div class="metric"><p>出库流量</p><strong id="outflow">376</strong><em>m³/s</em><small>调度执行正常</small></div>
+            <div class="metric"><p>当前库容</p><strong id="storage">8.72</strong><em>亿m³</em><small>汛限占比 86.7%</small></div>
+          </div>
+        </section>
+
+        <section class="panel chart-panel">
+          <div class="panel-title"><span>24小时水位 · 流量趋势</span><button class="text-btn">详情 ↗</button></div>
+          <div id="trendChart" class="chart"></div>
+          <div class="chart-legend"><span><i class="cyan"></i>坝前水位</span><span><i class="blue"></i>入库流量</span><span><i class="green"></i>出库流量</span></div>
+        </section>
+
+        <section class="panel station-panel">
+          <div class="panel-title"><span>关键工程设施</span><small><b>126</b> / 128 在线</small></div>
+          <div class="station-list">
+            <button class="station active" data-focus="dam"><i class="station-type">坝</i><span><b>青峦水库主坝</b><small>综合安全指数</small></span><strong>98.6<em>分</em></strong></button>
+            <button class="station" data-focus="gate"><i class="station-type blue">闸</i><span><b>东岸溢洪道</b><small>3孔运行 · 2孔备用</small></span><strong class="status">运行中</strong></button>
+            <button class="station" data-focus="pump"><i class="station-type green">泵</i><span><b>北岸提水泵站</b><small>3 / 4 台机组运行</small></span><strong>32.8<em>m³/s</em></strong></button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="scene-area">
+        <div id="scene"></div>
+        <div class="scene-vignette"></div>
+        <div class="scene-head">
+          <div class="breadcrumb"><span>青峦流域</span><b>/</b><strong>青峦水库枢纽</strong></div>
+          <div class="mode-switch">
+            <button class="active" data-mode="day">实景融合</button>
+            <button data-mode="night">夜间模式</button>
+            <button data-mode="rain">降雨模拟</button>
+          </div>
+        </div>
+
+        <div class="map-compass"><span>N</span><i></i><small>NE 36°</small></div>
+        <div class="zoom-control"><button data-zoom="in">＋</button><button data-zoom="out">−</button></div>
+
+        <div class="scene-label dam-label">
+          <span class="pulse-dot"></span>
+          <div><small>主体工程</small><b>青峦水库大坝</b></div>
+          <em>安全</em>
+        </div>
+        <div class="scene-label gate-label">
+          <span class="pulse-dot amber"></span>
+          <div><small>泄洪设施</small><b>溢洪闸 G01—G05</b></div>
+          <em class="warn">3孔启用</em>
+        </div>
+        <div class="scene-label pump-label">
+          <span class="pulse-dot green"></span>
+          <div><small>供水设施</small><b>北岸提水泵站</b></div>
+          <em>在线</em>
+        </div>
+
+        <div class="level-gauge">
+          <div class="gauge-head"><span>坝前实时水位</span><b id="sceneLevel">172.42<em>m</em></b></div>
+          <div class="gauge-scale"><i style="--p:86%"></i><span class="limit" style="bottom:68%">汛限水位 171.50</span></div>
+          <div class="gauge-foot"><span>死水位 138.00m</span><span>校核洪水位 179.80m</span></div>
+        </div>
+
+        <div class="bottom-tools">
+          <div class="tool-group">
+            <button class="active" data-layer="water"><i>≈</i><span>水体</span></button>
+            <button class="active" data-layer="stations"><i>⌖</i><span>站点</span></button>
+            <button data-layer="risk"><i>△</i><span>风险</span></button>
+            <button data-layer="flow"><i>⇢</i><span>流场</span></button>
+            <button data-layer="rain"><i>┊</i><span>降雨</span></button>
+          </div>
+          <div class="tool-group view-tools">
+            <button id="resetView"><i>◎</i><span>全景</span></button>
+            <button id="patrolBtn"><i>▷</i><span>巡航</span></button>
+            <button id="measureBtn"><i>⌁</i><span>测距</span></button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel right-panel">
+        <section class="panel risk-panel">
+          <div class="panel-title"><span>防洪风险态势</span><span class="safe-state"><i></i>总体平稳</span></div>
+          <div class="risk-score">
+            <div class="score-ring"><strong>92</strong><small>安全指数</small></div>
+            <div class="risk-bars">
+              <div><span>漫坝风险</span><i><b style="width:12%"></b></i><em>低</em></div>
+              <div><span>渗流风险</span><i><b style="width:20%"></b></i><em>低</em></div>
+              <div><span>边坡风险</span><i><b style="width:34%"></b></i><em>关注</em></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel rain-panel">
+          <div class="panel-title"><span>分区雨情监测</span><small>近 1 小时</small></div>
+          <div id="rainChart" class="rain-chart"></div>
+          <div class="rain-summary"><span>流域平均 <b id="rainValue">12.6</b> mm</span><span>最大 <b>青峦北麓 28.4</b> mm</span></div>
+        </section>
+
+        <section class="panel gate-panel">
+          <div class="panel-title"><span>闸泵联合调度</span><button class="text-btn" id="dispatchBtn">调度方案 ▾</button></div>
+          <div class="gate-head"><span>编号</span><span>闸门开度</span><span>瞬时流量</span></div>
+          <div id="gateRows" class="gate-rows"></div>
+          <div class="dispatch-total"><span>当前泄量</span><strong id="gateTotal">376.0 <em>m³/s</em></strong><button id="gateControlBtn">远程控制</button></div>
+        </section>
+
+        <section class="panel alarm-panel">
+          <div class="panel-title"><span>实时事件</span><div class="alarm-tabs"><button class="active">全部 3</button><button>待处置 2</button></div></div>
+          <div class="alarm-list" id="alarmList"></div>
+        </section>
+      </aside>
+
+      <section class="module-page" id="modulePage" aria-live="polite">
+        <div class="module-loading"><i></i><span>业务专题载入中</span></div>
+        <div id="moduleContent"></div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div><span class="online-dot"></span>数字底座运行正常</div>
+      <div>数据更新 <b id="updateTime">刚刚</b></div>
+      <div>遥测设备 <b>126 / 128</b></div>
+      <div>模型精度 <b>LOD 2.5</b></div>
+      <div class="status-spacer"></div>
+      <div>坐标 <b id="coordinates">E 119°18′24″ · N 30°12′08″</b></div>
+      <div>比例尺 <b>1 : 5,000</b></div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"><i>✓</i><span>操作已完成</span></div>
+
+  <dialog id="controlDialog">
+    <form method="dialog">
+      <div class="dialog-title"><span>闸门远程控制</span><button value="cancel">×</button></div>
+      <p class="dialog-warning">演示模式 · 操作将驱动三维闸门与泄流动画，不下发真实 PLC。</p>
+      <label>选择闸门<select id="gateSelect"><option value="0">G01</option><option value="1">G02</option><option value="2">G03</option><option value="3">G04</option><option value="4">G05</option></select></label>
+      <label>目标开度 <output id="openingOutput">42%</output><input id="openingRange" type="range" min="0" max="100" value="42"></label>
+      <div class="dialog-stats"><span>预计泄量 <b id="estimatedFlow">87.4 m³/s</b></span><span>预计耗时 <b>36 s</b></span></div>
+      <div class="dialog-actions"><button value="cancel">取消</button><button type="button" id="confirmGate">确认下发</button></div>
+    </form>
+  </dialog>
+
+  <script>window.__pageErrors=[];window.addEventListener("error",e=>window.__pageErrors.push(`${e.message} @ ${e.filename}:${e.lineno}`));window.addEventListener("unhandledrejection",e=>window.__pageErrors.push(String(e.reason)));</script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>
