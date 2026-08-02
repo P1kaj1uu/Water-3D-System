@@ -13,6 +13,7 @@
     target: new THREE.Vector3(0, 0, 0),
     layers: { water: true, stations: true, risk: false, flow: false, rain: false },
     gates: [42, 58, 36, 0, 0],
+    decision: { scenario: "moderate", recommendedScheme: null },
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -381,9 +382,9 @@
   // ---------- Charts ----------
   trendChart = echarts.init($("#trendChart"), null, { renderer: "canvas" });
   const hours = Array.from({ length: 13 }, (_, i) => `${String((new Date().getHours() - 12 + i + 24) % 24).padStart(2, "0")}:00`);
-  const waterData = [171.7,171.75,171.79,171.82,171.9,171.95,172.02,172.08,172.12,172.24,172.31,172.36,172.42];
-  const inData = [338,352,347,365,378,386,401,394,415,432,448,439,428];
-  const outData = [320,326,335,341,348,352,356,362,364,368,372,374,376];
+  const waterData = [171.7, 171.75, 171.79, 171.82, 171.9, 171.95, 172.02, 172.08, 172.12, 172.24, 172.31, 172.36, 172.42];
+  const inData = [338, 352, 347, 365, 378, 386, 401, 394, 415, 432, 448, 439, 428];
+  const outData = [320, 326, 335, 341, 348, 352, 356, 362, 364, 368, 372, 374, 376];
   trendChart.setOption({
     animationDuration: 1200,
     grid: { left: 35, right: 34, top: 20, bottom: 23 },
@@ -394,7 +395,7 @@
       { min: 280, max: 480, splitNumber: 3, axisLabel: { color: "#55737a", fontSize: 8 }, splitLine: { show: false } },
     ],
     series: [
-      { name: "坝前水位", type: "line", data: waterData, smooth: .35, showSymbol: false, lineStyle: { color: "#4ad8d2", width: 1.5 }, areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:"rgba(74,216,210,.22)"},{offset:1,color:"rgba(74,216,210,0)"}]) } },
+      { name: "坝前水位", type: "line", data: waterData, smooth: .35, showSymbol: false, lineStyle: { color: "#4ad8d2", width: 1.5 }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "rgba(74,216,210,.22)" }, { offset: 1, color: "rgba(74,216,210,0)" }]) } },
       { name: "入库流量", type: "line", yAxisIndex: 1, data: inData, smooth: true, showSymbol: false, lineStyle: { color: "#3d9dff", width: 1 } },
       { name: "出库流量", type: "line", yAxisIndex: 1, data: outData, smooth: true, showSymbol: false, lineStyle: { color: "#5bd6a2", width: 1 } },
     ],
@@ -403,15 +404,15 @@
   rainChart = echarts.init($("#rainChart"), null, { renderer: "canvas" });
   rainChart.setOption({
     grid: { left: 28, right: 10, top: 12, bottom: 19 },
-    xAxis: { type: "category", data: ["北麓","西岭","坝址","南谷","东岸","下游"], axisTick: { show: false }, axisLine: { lineStyle: { color: "#24434a" } }, axisLabel: { color: "#5b7880", fontSize: 8 } },
+    xAxis: { type: "category", data: ["北麓", "西岭", "坝址", "南谷", "东岸", "下游"], axisTick: { show: false }, axisLine: { lineStyle: { color: "#24434a" } }, axisLabel: { color: "#5b7880", fontSize: 8 } },
     yAxis: { max: 32, splitNumber: 2, axisLabel: { color: "#536f76", fontSize: 8 }, splitLine: { lineStyle: { color: "rgba(101,151,158,.08)" } } },
-    series: [{ type: "bar", data: [28.4,17.2,12.6,9.8,15.3,5.2], barWidth: 9, itemStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:"#55ded8"},{offset:1,color:"rgba(35,111,119,.2)"}]), borderRadius: [1,1,0,0] } }],
+    series: [{ type: "bar", data: [28.4, 17.2, 12.6, 9.8, 15.3, 5.2], barWidth: 9, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "#55ded8" }, { offset: 1, color: "rgba(35,111,119,.2)" }]), borderRadius: [1, 1, 0, 0] } }],
   });
 
   // ---------- Business pages ----------
   const pageNames = {
     overview: "综合态势", dispatch: "防洪调度", engineering: "工程运行",
-    hydrology: "水雨情势", inspection: "智能巡检",
+    hydrology: "水雨情势", inspection: "智能巡检", decision: "决策会商",
   };
   let moduleCharts = [];
   let moduleRenderId = 0;
@@ -420,7 +421,7 @@
   const templates = {
     dispatch: () => `<div class="business-view dispatch-view">
       <header class="module-mast">
-        <div class="module-heading"><h2>流域防洪联合调度</h2><p>FLOOD CONTROL & JOINT OPERATION</p></div>
+        <div class="module-heading"><h2>流域防洪联合调度</h2></div>
         <div class="module-actions"><span>当前响应等级 <b>Ⅳ级</b></span><button class="active">实时调度</button><button>方案推演</button><button data-action="dispatch-report">生成调度简报</button></div>
       </header>
       <div class="module-grid">
@@ -455,13 +456,13 @@
         <section class="module-card dispatch-timeline"><div class="card-head"><h3>入库洪水与泄流过程</h3><small>方案 A3 演算结果</small></div><div class="module-chart" id="dispatchChart"></div></section>
         <section class="module-card dispatch-gates">
           <div class="card-head"><h3>闸门执行状态</h3><small>PLC 回传正常</small></div>
-          <div class="mini-gates">${[42,58,36,0,0].map((v,i)=>`<div class="mini-gate"><div class="shaft"><i style="--open:${v}%"></i></div><b>G0${i+1}</b><small>${v}%</small></div>`).join("")}</div>
+          <div class="mini-gates">${[42, 58, 36, 0, 0].map((v, i) => `<div class="mini-gate"><div class="shaft"><i style="--open:${v}%"></i></div><b>G0${i + 1}</b><small>${v}%</small></div>`).join("")}</div>
         </section>
       </div>
     </div>`,
     engineering: () => `<div class="business-view engineering-view">
       <header class="module-mast">
-        <div class="module-heading"><h2>水工建筑物运行管理</h2><p>HYDRAULIC STRUCTURE OPERATION</p></div>
+        <div class="module-heading"><h2>水工建筑物运行管理</h2></div>
         <div class="module-actions"><span>工程综合安全 <b>正常</b></span><button class="active">主体工程</button><button>机电设备</button><button data-action="new-order">新建工单</button></div>
       </header>
       <div class="module-grid">
@@ -469,7 +470,7 @@
           <div class="card-head"><h3>工程资产健康度</h3><small>共 1,284 项资产</small></div>
           <div class="asset-score"><div class="score-ring"><strong>96.4</strong><small>综合健康度</small></div><div><span>较上月</span><strong>+0.8%</strong><small>运行状态稳定</small></div></div>
           <div class="asset-list">
-            ${[["坝","挡水建筑物","主坝 · 副坝","98.6"],["泄","泄洪建筑物","溢洪道 · 放空洞","95.2"],["机","机电金结","闸门 · 启闭机","94.8"],["电","电气系统","主变 · 开关站","97.1"],["测","安全监测","渗压 · 位移 · 应力","96.5"]].map(x=>`<div class="asset-item"><i>${x[0]}</i><div><b>${x[1]}</b><small>${x[2]}</small></div><strong>${x[3]}</strong></div>`).join("")}
+            ${[["坝", "挡水建筑物", "主坝 · 副坝", "98.6"], ["泄", "泄洪建筑物", "溢洪道 · 放空洞", "95.2"], ["机", "机电金结", "闸门 · 启闭机", "94.8"], ["电", "电气系统", "主变 · 开关站", "97.1"], ["测", "安全监测", "渗压 · 位移 · 应力", "96.5"]].map(x => `<div class="asset-item"><i>${x[0]}</i><div><b>${x[1]}</b><small>${x[2]}</small></div><strong>${x[3]}</strong></div>`).join("")}
           </div>
         </section>
         <section class="module-card dam-section">
@@ -491,13 +492,13 @@
         <section class="module-card health-trend"><div class="card-head"><h3>坝体监测量变化过程</h3><small>近 30 日</small></div><div class="module-chart" id="engineeringChart"></div></section>
         <section class="module-card sensor-health">
           <div class="card-head"><h3>监测系统完整率</h3><small>自动采集率 99.2%</small></div>
-          <div class="sensor-grid">${[["渗压计","48/48"],["位移计","32/32"],["应力计","18/18"],["测缝计","24/26"],["倾斜仪","12/12"],["温度计","36/36"]].map(x=>`<div class="sensor-cell"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("")}</div>
+          <div class="sensor-grid">${[["渗压计", "48/48"], ["位移计", "32/32"], ["应力计", "18/18"], ["测缝计", "24/26"], ["倾斜仪", "12/12"], ["温度计", "36/36"]].map(x => `<div class="sensor-cell"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("")}</div>
         </section>
       </div>
     </div>`,
     hydrology: () => `<div class="business-view hydrology-view">
       <header class="module-mast">
-        <div class="module-heading"><h2>水雨情监测预报</h2><p>HYDROLOGY & METEOROLOGY</p></div>
+        <div class="module-heading"><h2>水雨情监测预报</h2></div>
         <div class="module-actions"><span>资料完整率 <b>99.7%</b></span><button class="active">实时雨情</button><button>水情预报</button><button data-action="export-hydro">导出水情报表</button></div>
       </header>
       <div class="module-grid">
@@ -513,15 +514,15 @@
         </section>
         <section class="module-card station-table">
           <div class="card-head"><h3>水文站实时监测</h3><small>超限站点 0</small></div>
-          <div class="hydro-table">${[["青峦水库","水位 172.28m","428.6","↑ 0.08"],["峡口水文站","水位 151.62m","391.2","↑ 0.04"],["南谷雨量站","累计 15.3mm","—","稳定"],["青峦镇断面","水位 143.18m","368.5","↑ 0.02"],["汇河口水文站","水位 138.74m","352.1","稳定"]].map(x=>`<div class="hydro-row"><span><b>${x[0]}</b><small>${x[1]}</small></span><strong>${x[2]}</strong><em>${x[3]}</em></div>`).join("")}</div>
+          <div class="hydro-table">${[["青峦水库", "水位 172.28m", "428.6", "↑ 0.08"], ["峡口水文站", "水位 151.62m", "391.2", "↑ 0.04"], ["南谷雨量站", "累计 15.3mm", "—", "稳定"], ["青峦镇断面", "水位 143.18m", "368.5", "↑ 0.02"], ["汇河口水文站", "水位 138.74m", "352.1", "稳定"]].map(x => `<div class="hydro-row"><span><b>${x[0]}</b><small>${x[1]}</small></span><strong>${x[2]}</strong><em>${x[3]}</em></div>`).join("")}</div>
         </section>
         <section class="module-card rain-forecast"><div class="card-head"><h3>流域面雨量过程</h3><small>实测 + 预报 12h</small></div><div class="module-chart" id="hydrologyChart"></div></section>
-        <section class="module-card forecast-card"><div class="card-head"><h3>未来五日降雨</h3><small>累计 86.4mm</small></div><div class="forecast-bars">${[["今天",28,75],["明天",34,92],["周五",12,38],["周六",8,25],["周日",4,13]].map(x=>`<div class="forecast-day"><i style="--h:${x[2]}px"></i><b>${x[1]}mm</b>${x[0]}</div>`).join("")}</div></section>
+        <section class="module-card forecast-card"><div class="card-head"><h3>未来五日降雨</h3><small>累计 86.4mm</small></div><div class="forecast-bars">${[["今天", 28, 75], ["明天", 34, 92], ["周五", 12, 38], ["周六", 8, 25], ["周日", 4, 13]].map(x => `<div class="forecast-day"><i style="--h:${x[2]}px"></i><b>${x[1]}mm</b>${x[0]}</div>`).join("")}</div></section>
       </div>
     </div>`,
     inspection: () => `<div class="business-view inspection-view">
       <header class="module-mast">
-        <div class="module-heading"><h2>空天地一体化智能巡检</h2><p>INTEGRATED INSPECTION OPERATION</p></div>
+        <div class="module-heading"><h2>空天地一体化智能巡检</h2></div>
         <div class="module-actions"><span>在线巡检终端 <b>18 / 19</b></span><button class="active">实时巡检</button><button>缺陷台账</button><button data-action="patrol-task">创建巡检任务</button></div>
       </header>
       <div class="module-grid">
@@ -537,7 +538,7 @@
         </section>
         <section class="module-card camera-wall">
           <div class="card-head"><h3>重点部位实时视频</h3><small>4 路画面 · 低延时专网</small></div>
-          <div class="camera-grid">${["大坝下游面 CAM-06","溢洪道 CAM-12","主坝廊道 CAM-18","右坝肩 CAM-03"].map((x,i)=>`<div class="camera-feed"><span><i></i>${x}</span><time>23:47:${12+i}</time>${i===0?'<div class="focus-bracket"></div>':""}</div>`).join("")}</div>
+          <div class="camera-grid">${["大坝下游面 CAM-06", "溢洪道 CAM-12", "主坝廊道 CAM-18", "右坝肩 CAM-03"].map((x, i) => `<div class="camera-feed"><span><i></i>${x}</span><time>23:47:${12 + i}</time>${i === 0 ? '<div class="focus-bracket"></div>' : ""}</div>`).join("")}</div>
         </section>
         <section class="module-card ai-results">
           <div class="card-head"><h3>实时识别结果</h3><small>今日发现 3 项</small></div>
@@ -552,6 +553,49 @@
         <section class="module-card inspection-log">
           <div class="card-head"><h3>任务动态</h3><small>自动刷新</small></div>
           <div class="log-lines"><div class="log-line"><time>23:46:52</time><span>完成坝顶机房红外测温</span><em>正常</em></div><div class="log-line"><time>23:45:18</time><span>发现下游坝面疑似裂缝</span><em>已标记</em></div><div class="log-line"><time>23:42:06</time><span>UAV-03 切换至航点 P12</span><em>完成</em></div></div>
+        </section>
+      </div>
+    </div>`,
+    decision: () => `<div class="business-view decision-view">
+      <header class="module-mast">
+        <div class="module-heading"><h2>洪水预报调度会商</h2></div>
+        <div class="module-actions">
+          <span id="decisionTime">计算基准 --:--</span>
+          <label class="scenario-select">预报场景
+            <select id="scenarioSelect"><option value="light">小雨</option><option value="moderate" selected>中雨</option><option value="heavy">大雨</option><option value="extreme">极端降雨</option></select>
+          </label>
+          <button data-action="refresh-decision">重新演算</button>
+          <button data-action="meeting-record">生成会商纪要</button>
+        </div>
+      </header>
+      <div class="decision-grid">
+        <section class="module-card decision-summary">
+          <div class="card-head"><h3>预报边界与演算结论</h3><span class="data-badge" id="forecastConfidence">计算中</span></div>
+          <div class="decision-kpis">
+            <div><span>24h 累计面雨量</span><strong id="decisionRain">--</strong><em>mm</em></div>
+            <div><span>预报入库洪峰</span><strong id="decisionPeakInflow">--</strong><em>m³/s</em></div>
+            <div><span>最高库水位</span><strong id="decisionPeakLevel">--</strong><em>m</em></div>
+            <div><span>综合安全指数</span><strong id="decisionRiskScore">--</strong><em>分</em></div>
+            <div><span>遥测数据质量</span><strong id="decisionQuality">--</strong><em>分</em></div>
+          </div>
+          <div class="decision-conclusion"><i></i><div><small>会商建议</small><p id="decisionConclusion">正在调用水文预报和风险评估模型……</p></div></div>
+        </section>
+        <section class="module-card decision-process">
+          <div class="card-head"><h3>预报水位与不确定性区间</h3><small>逐时滚动 · 90% 置信带</small></div>
+          <div class="module-chart" id="decisionForecastChart"></div>
+        </section>
+        <section class="module-card scheme-comparison">
+          <div class="card-head"><h3>调度方案比选</h3><small>防洪安全 / 下游约束 / 闸门动作</small></div>
+          <div class="scheme-table-head"><span>方案</span><span>评分</span><span>最高水位</span><span>最大泄量</span><span>安全裕度</span><span>操作</span></div>
+          <div id="schemeComparison" class="scheme-comparison-body"><div class="decision-empty">正在执行多目标方案比选……</div></div>
+        </section>
+        <section class="module-card decision-risk">
+          <div class="card-head"><h3>风险因子分解</h3><small id="riskLevel">评估中</small></div>
+          <div id="riskFactors" class="risk-factor-list"></div>
+        </section>
+        <section class="module-card decision-audit">
+          <div class="card-head"><h3>会商与执行台账</h3><small id="ledgerSummary">读取中</small></div>
+          <div id="decisionLedger" class="decision-ledger"><div class="decision-empty">正在读取业务台账</div></div>
         </section>
       </div>
     </div>`,
@@ -573,22 +617,235 @@
   };
 
   function initModuleCharts(page) {
-    if (page === "dispatch") baseChart("dispatchChart", { ...chartTheme, legend:{right:12,top:4,textStyle:{color:"#668188",fontSize:8}}, xAxis:{...chartTheme.xAxis,data:["00","03","06","09","12","15","18","21","24"]}, series:[
-      {name:"入库流量",type:"line",smooth:true,showSymbol:false,data:[428,470,562,685,640,548,476,421,385],lineStyle:{color:"#58cbd8"},areaStyle:{color:"rgba(88,203,216,.12)"}},
-      {name:"控制泄量",type:"line",smooth:true,showSymbol:false,data:[376,410,458,515,520,510,465,420,380],lineStyle:{color:"#e7b764"}}
-    ]});
-    if (page === "engineering") baseChart("engineeringChart", { ...chartTheme, xAxis:{...chartTheme.xAxis,data:["07/01","07/06","07/11","07/16","07/21","07/26","今日"]}, series:[
-      {type:"line",smooth:true,showSymbol:false,data:[1.02,1.08,1.15,1.12,1.18,1.22,1.26],lineStyle:{color:"#5bd6a2"},areaStyle:{color:"rgba(91,214,162,.1)"}},
-      {type:"line",smooth:true,showSymbol:false,data:[.38,.39,.4,.4,.41,.42,.42],lineStyle:{color:"#5b9fd6"}}
-    ]});
-    if (page === "hydrology") baseChart("hydrologyChart", { ...chartTheme, xAxis:{...chartTheme.xAxis,data:["18","20","22","00","02","04","06","08","10","12"]}, series:[
-      {type:"bar",barWidth:10,data:[2,6,12,18,28,21,14,9,4,1],itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:"#68baff"},{offset:1,color:"rgba(49,102,148,.18)"}])}},
-      {type:"line",smooth:true,showSymbol:false,data:[1,4,9,15,25,24,16,11,6,2],lineStyle:{color:"#64d4c8"}}
-    ]});
-    if (page === "inspection") baseChart("inspectionChart", { ...chartTheme, legend:{right:12,top:4,textStyle:{color:"#668188",fontSize:8}},xAxis:{...chartTheme.xAxis,data:["表面缺陷","机电异常","环境障碍","渗漏异常","通信故障"]},series:[
-      {name:"发现",type:"bar",barWidth:12,data:[12,8,6,3,4],itemStyle:{color:"#c39555"}},
-      {name:"已闭环",type:"bar",barWidth:12,data:[11,8,6,2,4],itemStyle:{color:"#4e9f83"}}
-    ]});
+    if (page === "dispatch") baseChart("dispatchChart", {
+      ...chartTheme, legend: { right: 12, top: 4, textStyle: { color: "#668188", fontSize: 8 } }, xAxis: { ...chartTheme.xAxis, data: ["00", "03", "06", "09", "12", "15", "18", "21", "24"] }, series: [
+        { name: "入库流量", type: "line", smooth: true, showSymbol: false, data: [428, 470, 562, 685, 640, 548, 476, 421, 385], lineStyle: { color: "#58cbd8" }, areaStyle: { color: "rgba(88,203,216,.12)" } },
+        { name: "控制泄量", type: "line", smooth: true, showSymbol: false, data: [376, 410, 458, 515, 520, 510, 465, 420, 380], lineStyle: { color: "#e7b764" } }
+      ]
+    });
+    if (page === "engineering") baseChart("engineeringChart", {
+      ...chartTheme, xAxis: { ...chartTheme.xAxis, data: ["07/01", "07/06", "07/11", "07/16", "07/21", "07/26", "今日"] }, series: [
+        { type: "line", smooth: true, showSymbol: false, data: [1.02, 1.08, 1.15, 1.12, 1.18, 1.22, 1.26], lineStyle: { color: "#5bd6a2" }, areaStyle: { color: "rgba(91,214,162,.1)" } },
+        { type: "line", smooth: true, showSymbol: false, data: [.38, .39, .4, .4, .41, .42, .42], lineStyle: { color: "#5b9fd6" } }
+      ]
+    });
+    if (page === "hydrology") baseChart("hydrologyChart", {
+      ...chartTheme, xAxis: { ...chartTheme.xAxis, data: ["18", "20", "22", "00", "02", "04", "06", "08", "10", "12"] }, series: [
+        { type: "bar", barWidth: 10, data: [2, 6, 12, 18, 28, 21, 14, 9, 4, 1], itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: "#68baff" }, { offset: 1, color: "rgba(49,102,148,.18)" }]) } },
+        { type: "line", smooth: true, showSymbol: false, data: [1, 4, 9, 15, 25, 24, 16, 11, 6, 2], lineStyle: { color: "#64d4c8" } }
+      ]
+    });
+    if (page === "inspection") baseChart("inspectionChart", {
+      ...chartTheme, legend: { right: 12, top: 4, textStyle: { color: "#668188", fontSize: 8 } }, xAxis: { ...chartTheme.xAxis, data: ["表面缺陷", "机电异常", "环境障碍", "渗漏异常", "通信故障"] }, series: [
+        { name: "发现", type: "bar", barWidth: 12, data: [12, 8, 6, 3, 4], itemStyle: { color: "#c39555" } },
+        { name: "已闭环", type: "bar", barWidth: 12, data: [11, 8, 6, 2, 4], itemStyle: { color: "#4e9f83" } }
+      ]
+    });
+    if (page === "decision") baseChart("decisionForecastChart", {
+      ...chartTheme,
+      legend: { right: 12, top: 4, textStyle: { color: "#668188", fontSize: 8 } },
+      xAxis: { ...chartTheme.xAxis, data: [] },
+      yAxis: { ...chartTheme.yAxis, min: 170.5, max: 175.5 },
+      series: [
+        { name: "预报水位", type: "line", smooth: true, showSymbol: false, data: [], lineStyle: { color: "#58cbd8", width: 2 } },
+        { name: "置信上界", type: "line", smooth: true, showSymbol: false, data: [], lineStyle: { color: "rgba(231,183,100,.65)", type: "dashed" } },
+        { name: "置信下界", type: "line", smooth: true, showSymbol: false, data: [], lineStyle: { color: "rgba(91,214,162,.55)", type: "dashed" } },
+      ],
+    });
+  }
+
+  async function fetchJson(url, options) {
+    const response = await fetch(url, options);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.message || `请求失败 (${response.status})`);
+    return payload;
+  }
+
+  function escapeText(value) {
+    const node = document.createElement("span");
+    node.textContent = String(value ?? "");
+    return node.innerHTML;
+  }
+
+  function renderSchemeComparison(schemes, recommendedId) {
+    const container = $("#schemeComparison");
+    if (!container) return;
+    container.innerHTML = schemes.map((scheme) => `<div class="scheme-compare-row ${scheme.scheme_id === recommendedId ? "recommended" : ""}">
+      <span><b>${scheme.name}</b><small>${scheme.scheme_id === recommendedId ? "推荐方案" : scheme.strategy}</small></span>
+      <strong>${scheme.score}</strong>
+      <span>${scheme.peak_level.toFixed(2)}m</span>
+      <span>${scheme.peak_outflow.toFixed(1)}m³/s</span>
+      <span class="${scheme.minimum_margin < 0 ? "negative" : "positive"}">${scheme.minimum_margin > 0 ? "+" : ""}${scheme.minimum_margin.toFixed(1)}</span>
+      <button data-scheme-id="${scheme.scheme_id}">预制执行票</button>
+    </div>`).join("");
+    $$('[data-scheme-id]', container).forEach((button) => button.addEventListener("click", async () => {
+      const scenario = $("#scenarioSelect")?.value || "moderate";
+      button.disabled = true;
+      try {
+        const ticket = await fetchJson("/api/execution-tickets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scheme_id: button.dataset.schemeId, scenario, operator: "运行值班员" }),
+        });
+        toast(`执行票 ${ticket.ticket_id} 已预制，共 ${ticket.steps.length} 个控制节点`);
+        await refreshDecisionLedger();
+      } catch (error) {
+        toast(error.message, "!");
+      } finally {
+        button.disabled = false;
+      }
+    }));
+  }
+
+  function renderRiskFactors(assessment) {
+    const container = $("#riskFactors");
+    if (!container) return;
+    $("#riskLevel").textContent = `${assessment.level} · ${assessment.overall_score}分`;
+    container.innerHTML = assessment.factors.map((factor) => `<div class="risk-factor-row" title="${factor.recommendation}">
+      <span><b>${factor.name}</b><small>${factor.evidence}</small></span>
+      <i><b style="width:${factor.score}%"></b></i>
+      <em>${factor.score}</em>
+    </div>`).join("");
+  }
+
+  const ticketStateNames = {
+    prepared: "待复核", reviewed: "已复核", issued: "已下达",
+    executing: "执行中", completed: "已完成", cancelled: "已取消",
+  };
+
+  const ticketNextState = {
+    prepared: ["reviewed", "复核"], reviewed: ["issued", "下达"],
+    issued: ["executing", "开始执行"], executing: ["completed", "完成"],
+  };
+
+  function renderDecisionLedger(meetings, tickets) {
+    const container = $("#decisionLedger");
+    if (!container) return;
+    $("#ledgerSummary").textContent = `${meetings.length} 条会商 · ${tickets.length} 张执行票`;
+    const records = [
+      ...meetings.map((item) => ({ ...item, ledgerType: "meeting", sortTime: item.created_at })),
+      ...tickets.map((item) => ({ ...item, ledgerType: "ticket", sortTime: item.updated_at })),
+    ].sort((a, b) => b.sortTime.localeCompare(a.sortTime)).slice(0, 5);
+    if (!records.length) {
+      container.innerHTML = '<div class="decision-empty">暂无记录，可先保存本次会商或预制执行票</div>';
+      return;
+    }
+    container.innerHTML = records.map((item) => {
+      if (item.ledgerType === "meeting") {
+        const action = item.status === "draft"
+          ? `<button data-sign-meeting="${item.meeting_id}">签发</button>`
+          : `<div class="ledger-actions"><button data-download-meeting="${item.meeting_id}">纪要</button><button data-meeting-ticket="${item.meeting_id}" data-meeting-scheme="${item.scheme_id}" data-meeting-scenario="${item.scenario}">制票</button></div>`;
+        return `<div class="ledger-entry meeting-entry">
+          <i>会</i><span><b>${escapeText(item.title)}</b><small>${escapeText(item.scheme_name)} · ${item.attendees.length} 人</small></span>
+          <em class="${item.status}">${item.status === "signed" ? "已签发" : "待签发"}</em>${action}</div>`;
+      }
+      const next = ticketNextState[item.state];
+      const action = next ? `<button data-ticket="${item.ticket_id}" data-next-state="${next[0]}">${next[1]}</button>` : "";
+      return `<div class="ledger-entry ticket-entry">
+        <i>票</i><span><b>${escapeText(item.scheme_name)}</b><small>${item.current_step}/${item.steps.length} 节点 · ${escapeText(item.ticket_id)}</small></span>
+        <em class="${item.state}">${ticketStateNames[item.state] || item.state}</em>${action}</div>`;
+    }).join("");
+    $$('[data-sign-meeting]', container).forEach((button) => button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        await fetchJson(`/api/meetings/${button.dataset.signMeeting}/sign`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ operator: "防洪值班长" }),
+        });
+        toast("会商记录已签发，可下载正式纪要");
+        await refreshDecisionLedger();
+      } catch (error) { toast(error.message, "!"); }
+    }));
+    $$('[data-download-meeting]', container).forEach((button) => button.addEventListener("click", () => {
+      window.location.assign(`/api/meetings/${button.dataset.downloadMeeting}/report`);
+    }));
+    $$('[data-meeting-ticket]', container).forEach((button) => button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const ticket = await fetchJson("/api/execution-tickets", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            meeting_id: button.dataset.meetingTicket,
+            scheme_id: button.dataset.meetingScheme,
+            scenario: button.dataset.meetingScenario,
+            operator: "运行值班员",
+          }),
+        });
+        toast(`正式执行票 ${ticket.ticket_id} 已生成`);
+        await refreshDecisionLedger();
+      } catch (error) { toast(error.message, "!"); }
+    }));
+    $$('[data-ticket]', container).forEach((button) => button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const ticket = await fetchJson(`/api/execution-tickets/${button.dataset.ticket}/transition`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state: button.dataset.nextState, operator: "运行值班员" }),
+        });
+        toast(`执行票已更新为“${ticketStateNames[ticket.state]}”`);
+        await refreshDecisionLedger();
+      } catch (error) { toast(error.message, "!"); }
+    }));
+  }
+
+  async function refreshDecisionLedger() {
+    if (!$("#decisionLedger")) return;
+    try {
+      const [meetings, tickets] = await Promise.all([
+        fetchJson("/api/meetings?limit=10"),
+        fetchJson("/api/execution-tickets?limit=10"),
+      ]);
+      renderDecisionLedger(meetings, tickets);
+    } catch (error) {
+      $("#decisionLedger").innerHTML = `<div class="decision-empty">台账读取失败：${escapeText(error.message)}</div>`;
+    }
+  }
+
+  async function hydrateDecision() {
+    const scenarioSelect = $("#scenarioSelect");
+    if (!scenarioSelect) return;
+    const scenario = scenarioSelect.value;
+    const refreshButton = $('[data-action="refresh-decision"]');
+    if (refreshButton) refreshButton.disabled = true;
+    $("#decisionConclusion").textContent = "正在执行降雨产流、洪水演进、调度比选和风险评估……";
+    try {
+      const [forecast, dispatch, risk, quality, meetings, tickets] = await Promise.all([
+        fetchJson(`/api/forecast?scenario=${scenario}&hours=24`),
+        fetchJson(`/api/dispatch/schemes?scenario=${scenario}&hours=24`),
+        fetchJson(`/api/risk-assessment?scenario=${scenario}`),
+        fetchJson("/api/data-quality"),
+        fetchJson("/api/meetings?limit=10"),
+        fetchJson("/api/execution-tickets?limit=10"),
+      ]);
+      if (!$("#scenarioSelect") || $("#scenarioSelect").value !== scenario) return;
+      $("#decisionTime").textContent = `计算基准 ${new Date(forecast.generated_at).toLocaleTimeString("zh-CN", { hour12: false })}`;
+      $("#forecastConfidence").textContent = `可信度 ${forecast.summary.confidence}%`;
+      $("#decisionRain").textContent = forecast.summary.total_rainfall.toFixed(1);
+      $("#decisionPeakInflow").textContent = forecast.summary.peak_inflow.toFixed(1);
+      $("#decisionPeakLevel").textContent = forecast.summary.peak_level.toFixed(2);
+      $("#decisionRiskScore").textContent = risk.overall_score.toFixed(1);
+      $("#decisionQuality").textContent = quality.score.toFixed(1);
+      const recommended = dispatch.schemes.find((item) => item.scheme_id === dispatch.recommended_scheme_id);
+      state.decision = { scenario, recommendedScheme: recommended, quality };
+      $("#decisionConclusion").textContent = `${risk.conclusion} 当前推荐“${recommended?.name || "均衡泄洪方案"}”，方案评分 ${recommended?.score || "--"}。`;
+      const chart = echarts.getInstanceByDom($("#decisionForecastChart"));
+      chart?.setOption({
+        xAxis: { data: forecast.points.map((point) => point.timestamp.slice(11, 16)) },
+        series: [
+          { data: forecast.points.map((point) => point.level) },
+          { data: forecast.points.map((point) => point.upper_bound) },
+          { data: forecast.points.map((point) => point.lower_bound) },
+        ],
+      });
+      renderSchemeComparison(dispatch.schemes, dispatch.recommended_scheme_id);
+      renderRiskFactors(risk);
+      renderDecisionLedger(meetings, tickets);
+    } catch (error) {
+      $("#decisionConclusion").textContent = `模型服务暂不可用：${error.message}`;
+      toast(error.message, "!");
+    } finally {
+      if (refreshButton) refreshButton.disabled = false;
+    }
   }
 
   function bindModuleActions() {
@@ -600,7 +857,22 @@
         "export-hydro": "水雨情报表已按当前时段生成",
         "patrol-task": "新建巡检任务已加入任务队列",
         "take-control": "已接管 UAV-03 第一视角",
+        "meeting-record": "会商纪要已生成并进入签发清单",
       };
+      if (btn.dataset.action === "refresh-decision") {
+        hydrateDecision();
+        return;
+      }
+      if (btn.dataset.action === "meeting-record") {
+        const names = { light: "小雨", moderate: "中雨", heavy: "大雨", extreme: "极端降雨" };
+        $("#meetingScenario").textContent = names[state.decision.scenario] || state.decision.scenario;
+        $("#meetingScheme").textContent = state.decision.recommendedScheme?.name || "等待演算";
+        $("#meetingDialog").showModal();
+        return;
+      }
+      if (btn.dataset.action === "export-hydro") {
+        window.location.assign("/api/export/hydrology.csv");
+      }
       toast(messages[btn.dataset.action] || "操作已完成");
       btn.classList.add("active");
       setTimeout(() => btn.classList.remove("active"), 1000);
@@ -628,6 +900,10 @@
       $(".module-loading", module).classList.remove("show");
       initModuleCharts(page);
       bindModuleActions();
+      if (page === "decision") {
+        $("#scenarioSelect").addEventListener("change", hydrateDecision);
+        hydrateDecision();
+      }
     }, 170);
   }
 
@@ -670,9 +946,9 @@
   async function loadAlerts() {
     try {
       const alerts = await (await fetch("/api/alerts")).json();
-      $("#alarmList").innerHTML = alerts.map((a) => `<div class="alarm-item ${a.level === "handled" ? "handled" : ""}">
-        <i>${a.level === "handled" ? "✓" : "!"}</i>
-        <div><b>${a.site}</b><small>${a.message}</small></div><time>${a.time}</time>
+      $("#alarmList").innerHTML = alerts.map((a) => `<div class="alarm-item ${a.handled ? "handled" : ""}">
+        <i>${a.handled ? "✓" : "!"}</i>
+        <div><b>${a.source}</b><small>${a.title}</small></div><time>${new Date(a.occurred_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
       </div>`).join("");
     } catch {
       $("#alarmList").innerHTML = '<div class="alarm-item"><i>!</i><div><b>事件服务暂离线</b><small>等待自动重连</small></div></div>';
@@ -738,14 +1014,14 @@
   }));
 
   $("#resetView").addEventListener("click", () => {
-    state.target.set(0,0,0); state.distance = 92; state.yaw = 0; state.pitch = .42; state.patrol = false;
+    state.target.set(0, 0, 0); state.distance = 92; state.yaw = 0; state.pitch = .42; state.patrol = false;
     $("#patrolBtn").classList.remove("active");
   });
   $("#patrolBtn").addEventListener("click", async () => {
     state.patrol = !state.patrol;
     $("#patrolBtn").classList.toggle("active", state.patrol);
     if (state.patrol) {
-      state.target.set(6,1,0); state.distance = 76; state.pitch = .38;
+      state.target.set(6, 1, 0); state.distance = 76; state.pitch = .38;
       await sendCommand({ type: "patrol", enabled: true }).catch(() => null);
       toast("自动巡航已启动");
     } else toast("自动巡航已暂停");
@@ -761,6 +1037,7 @@
   });
 
   const dialog = $("#controlDialog");
+  const meetingDialog = $("#meetingDialog");
   $("#gateControlBtn").addEventListener("click", () => dialog.showModal());
   $("#openingRange").addEventListener("input", (e) => {
     const v = +e.target.value;
@@ -777,7 +1054,7 @@
     const gate = +$("#gateSelect").value;
     const opening = +$("#openingRange").value;
     try {
-      const result = await sendCommand({ type: "gate", gate: gate + 1, opening });
+      const result = await sendCommand({ type: "gate", gate, opening });
       state.gates[gate] = opening;
       renderGates();
       groups.flow.visible = true;
@@ -787,6 +1064,31 @@
       toast(`${result.message} · G0${gate + 1} → ${opening}%`);
     } catch {
       toast("控制服务暂不可用", "!");
+    }
+  });
+  $("#saveMeeting").addEventListener("click", async () => {
+    const button = $("#saveMeeting");
+    button.disabled = true;
+    try {
+      const meeting = await fetchJson("/api/meetings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: $("#meetingTitle").value,
+          attendees: $("#meetingAttendees").value,
+          conclusion: $("#meetingConclusion").value,
+          scenario: state.decision.scenario,
+          operator: "防洪值班长",
+        }),
+      });
+      meetingDialog.close();
+      $("#meetingConclusion").value = "";
+      toast(`会商记录 ${meeting.meeting_id} 已保存，等待签发`);
+      await refreshDecisionLedger();
+    } catch (error) {
+      toast(error.message, "!");
+    } finally {
+      button.disabled = false;
     }
   });
   $("#dispatchBtn").addEventListener("click", async () => {
