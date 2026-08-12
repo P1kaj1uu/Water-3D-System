@@ -26,6 +26,10 @@ from water_twin.hydrology import (
 )
 from water_twin.models import DeviceState, PumpState, ReservoirState, StationReading
 from water_twin.risk import assess_risk, status_from_score
+from water_twin.supply import (
+    DEFAULT_USERS, SupplyConstraint, allocate_water,
+    compare_supply_scenarios, forecast_demands,
+)
 
 
 class HydrologyTests(unittest.TestCase):
@@ -163,6 +167,28 @@ class RiskTests(unittest.TestCase):
         self.assertAlmostEqual(sum(item.weight for item in result.factors), 1.0)
         self.assertGreaterEqual(result.overall_score, 0)
         self.assertLessEqual(result.overall_score, 100)
+
+
+class WaterSupplyTests(unittest.TestCase):
+    def test_forecast_adjusts_agricultural_demand_for_rainfall(self) -> None:
+        dry = forecast_demands(DEFAULT_USERS, 3, rainfall_forecast=0)
+        wet = forecast_demands(DEFAULT_USERS, 3, rainfall_forecast=60)
+        dry_agriculture = sum(row["demand"] for row in dry[0]["users"] if row["user_code"].startswith("AGR"))
+        wet_agriculture = sum(row["demand"] for row in wet[0]["users"] if row["user_code"].startswith("AGR"))
+        self.assertGreater(dry_agriculture, wet_agriculture)
+
+    def test_allocation_protects_domestic_and_ecological_minimum(self) -> None:
+        plan = allocate_water(DEFAULT_USERS, SupplyConstraint(100, 10, 90, 15))
+        by_code = {row["user_code"]: row for row in plan["allocations"]}
+        self.assertGreaterEqual(by_code["DOM-CITY"]["allocated"], 29)
+        self.assertGreaterEqual(by_code["ECO-RIVER"]["allocated"], 15)
+        self.assertGreater(plan["summary"]["shortage"], 0)
+        self.assertLessEqual(plan["summary"]["gross_release"], 90.01)
+
+    def test_supply_scenario_comparison(self) -> None:
+        result = compare_supply_scenarios(185, 28, 165)
+        self.assertEqual(len(result["scenarios"]), 3)
+        self.assertIn(result["recommended"], {"normal", "dry", "emergency"})
 
 
 if __name__ == "__main__":

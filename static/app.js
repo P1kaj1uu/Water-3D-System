@@ -422,19 +422,19 @@
     dispatch: () => `<div class="business-view dispatch-view">
       <header class="module-mast">
         <div class="module-heading"><h2>流域防洪联合调度</h2></div>
-        <div class="module-actions"><span>当前响应等级 <b>Ⅳ级</b></span><button class="active">实时调度</button><button>方案推演</button><button data-action="dispatch-report">生成调度简报</button></div>
+        <div class="module-actions"><span>当前响应等级 <b>Ⅳ级</b></span><button class="active" data-action="dispatch-live">实时调度</button><button data-action="dispatch-simulation">方案推演</button><button data-action="dispatch-report">生成调度简报</button></div>
       </header>
       <div class="module-grid">
         <section class="module-card dispatch-conditions">
           <div class="card-head"><h3>调度边界条件</h3><span class="data-badge">动态更新</span></div>
-          <div class="condition-hero"><span>未来 24h 预报入库洪峰</span><strong>685.4 <em>m³/s</em></strong><p>预计 08:40 到达 · 较当前 +60.1%</p></div>
+          <div class="condition-hero"><span>未来 24h 预报入库洪峰</span><strong id="dispatchPeak">-- <em>m³/s</em></strong><p id="dispatchPeakTime">正在读取预报结果</p></div>
           <div class="condition-list">
-            <div class="condition-row"><i>水</i><span><b>起调水位</b><small>汛限水位 171.50m</small></span><strong>172.28<em>m</em></strong></div>
-            <div class="condition-row"><i>雨</i><span><b>面雨量预报</b><small>未来 6 小时</small></span><strong>46.2<em>mm</em></strong></div>
+            <div class="condition-row"><i>水</i><span><b>起调水位</b><small>汛限水位 171.50m</small></span><strong id="dispatchLevel">--<em>m</em></strong></div>
+            <div class="condition-row"><i>雨</i><span><b>面雨量预报</b><small>未来 24 小时</small></span><strong id="dispatchRain">--<em>mm</em></strong></div>
             <div class="condition-row"><i>库</i><span><b>防洪库容</b><small>当前可用</small></span><strong>1.34<em>亿m³</em></strong></div>
             <div class="condition-row"><i>安</i><span><b>下游安全泄量</b><small>青峦镇控制断面</small></span><strong>520<em>m³/s</em></strong></div>
           </div>
-          <div class="scheme-box"><small>推荐执行方案</small><b>预泄腾库 · 错峰削峰方案 A3</b><button data-action="run-scheme">启动方案推演</button></div>
+          <div class="scheme-box"><small>推荐执行方案</small><b id="dispatchRecommended">正在比选</b><button data-action="run-scheme">启动方案推演</button></div>
         </section>
         <section class="module-card dispatch-map">
           <div class="card-head"><h3>洪水演进与控制断面</h3><small>预报时段 24h · 10min 步长</small></div>
@@ -446,7 +446,7 @@
         </section>
         <section class="module-card dispatch-plan">
           <div class="card-head"><h3>调度指令链</h3><small><b>4</b> 个执行节点</small></div>
-          <div class="plan-steps">
+          <div class="plan-steps" id="dispatchSteps">
             <div class="plan-step"><i>01</i><div><b>降低电站出力</b><small>预留机组旋转备用</small></div><em>已执行</em></div>
             <div class="plan-step"><i>02</i><div><b>G01—G03 联合启闸</b><small>目标开度 45% / 60% / 40%</small></div><em>执行中</em></div>
             <div class="plan-step"><i>03</i><div><b>下游河道预警</b><small>覆盖沿线 4 个乡镇</small></div><em>待确认</em></div>
@@ -463,12 +463,12 @@
     engineering: () => `<div class="business-view engineering-view">
       <header class="module-mast">
         <div class="module-heading"><h2>水工建筑物运行管理</h2></div>
-        <div class="module-actions"><span>工程综合安全 <b>正常</b></span><button class="active">主体工程</button><button>机电设备</button><button data-action="new-order">新建工单</button></div>
+        <div class="module-actions"><span>工程综合安全 <b>正常</b></span><button class="active">主体工程</button><button data-action="load-supply">供水计划</button><button data-action="shift-handover">交接班摘要</button></div>
       </header>
       <div class="module-grid">
         <section class="module-card asset-tree">
-          <div class="card-head"><h3>工程资产健康度</h3><small>共 1,284 项资产</small></div>
-          <div class="asset-score"><div class="score-ring"><strong>96.4</strong><small>综合健康度</small></div><div><span>较上月</span><strong>+0.8%</strong><small>运行状态稳定</small></div></div>
+          <div class="card-head"><h3>工程资产健康度</h3><small id="operationAssetCount">读取资产台账</small></div>
+          <div class="asset-score"><div class="score-ring"><strong id="operationHealth">--</strong><small>综合健康度</small></div><div><span>检修候选</span><strong id="maintenanceCount">--</strong><small id="maintenanceHours">正在计算计划</small></div></div>
           <div class="asset-list">
             ${[["坝", "挡水建筑物", "主坝 · 副坝", "98.6"], ["泄", "泄洪建筑物", "溢洪道 · 放空洞", "95.2"], ["机", "机电金结", "闸门 · 启闭机", "94.8"], ["电", "电气系统", "主变 · 开关站", "97.1"], ["测", "安全监测", "渗压 · 位移 · 应力", "96.5"]].map(x => `<div class="asset-item"><i>${x[0]}</i><div><b>${x[1]}</b><small>${x[2]}</small></div><strong>${x[3]}</strong></div>`).join("")}
           </div>
@@ -482,8 +482,8 @@
           </div>
         </section>
         <section class="module-card work-orders">
-          <div class="card-head"><h3>运维工单</h3><small><b>3</b> 项处理中</small></div>
-          <div class="order-list">
+          <div class="card-head"><h3>运维工单</h3><small id="operationOrderSummary">读取中</small></div>
+          <div class="order-list" id="operationOrders">
             <div class="order"><div><b>G03 启闭机减速箱异响复核</b><small>东岸溢洪道 · 机械班组</small></div><em>处理中</em><time>计划完成 16:30</time></div>
             <div class="order"><div><b>坝顶廊道照明回路检修</b><small>主坝 EL.180 · 电气班组</small></div><em>待接单</em><time>计划完成 明日 10:00</time></div>
             <div class="order"><div><b>P12 渗压计数据校核</b><small>灌浆廊道 · 监测班组</small></div><em>复核中</em><time>计划完成 17:45</time></div>
@@ -491,15 +491,15 @@
         </section>
         <section class="module-card health-trend"><div class="card-head"><h3>坝体监测量变化过程</h3><small>近 30 日</small></div><div class="module-chart" id="engineeringChart"></div></section>
         <section class="module-card sensor-health">
-          <div class="card-head"><h3>监测系统完整率</h3><small>自动采集率 99.2%</small></div>
-          <div class="sensor-grid">${[["渗压计", "48/48"], ["位移计", "32/32"], ["应力计", "18/18"], ["测缝计", "24/26"], ["倾斜仪", "12/12"], ["温度计", "36/36"]].map(x => `<div class="sensor-cell"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("")}</div>
+          <div class="card-head"><h3>综合运营联动</h3><small id="incidentSummary">事件指挥台读取中</small></div>
+          <div class="sensor-grid" id="operationMetrics">${[["巡检任务", "--"], ["巡检缺陷", "--"], ["活动事件", "--"], ["超时步骤", "--"], ["待处理工单", "--"], ["超期工单", "--"]].map(x => `<div class="sensor-cell"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("")}</div>
         </section>
       </div>
     </div>`,
     hydrology: () => `<div class="business-view hydrology-view">
       <header class="module-mast">
         <div class="module-heading"><h2>水雨情监测预报</h2></div>
-        <div class="module-actions"><span>资料完整率 <b>99.7%</b></span><button class="active">实时雨情</button><button>水情预报</button><button data-action="export-hydro">导出水情报表</button></div>
+        <div class="module-actions"><span>资料完整率 <b id="hydroQuality">--</b></span><button class="active" data-action="hydro-live">实时雨情</button><button data-action="hydro-forecast">水情预报</button><button data-action="export-hydro">导出水情报表</button></div>
       </header>
       <div class="module-grid">
         <section class="module-card weather-summary">
@@ -514,7 +514,7 @@
         </section>
         <section class="module-card station-table">
           <div class="card-head"><h3>水文站实时监测</h3><small>超限站点 0</small></div>
-          <div class="hydro-table">${[["青峦水库", "水位 172.28m", "428.6", "↑ 0.08"], ["峡口水文站", "水位 151.62m", "391.2", "↑ 0.04"], ["南谷雨量站", "累计 15.3mm", "—", "稳定"], ["青峦镇断面", "水位 143.18m", "368.5", "↑ 0.02"], ["汇河口水文站", "水位 138.74m", "352.1", "稳定"]].map(x => `<div class="hydro-row"><span><b>${x[0]}</b><small>${x[1]}</small></span><strong>${x[2]}</strong><em>${x[3]}</em></div>`).join("")}</div>
+          <div class="hydro-table" id="hydroStationRows"><div class="decision-empty">正在读取测站数据</div></div>
         </section>
         <section class="module-card rain-forecast"><div class="card-head"><h3>流域面雨量过程</h3><small>实测 + 预报 12h</small></div><div class="module-chart" id="hydrologyChart"></div></section>
         <section class="module-card forecast-card"><div class="card-head"><h3>未来五日降雨</h3><small>累计 86.4mm</small></div><div class="forecast-bars">${[["今天", 28, 75], ["明天", 34, 92], ["周五", 12, 38], ["周六", 8, 25], ["周日", 4, 13]].map(x => `<div class="forecast-day"><i style="--h:${x[2]}px"></i><b>${x[1]}mm</b>${x[0]}</div>`).join("")}</div></section>
@@ -523,12 +523,12 @@
     inspection: () => `<div class="business-view inspection-view">
       <header class="module-mast">
         <div class="module-heading"><h2>空天地一体化智能巡检</h2></div>
-        <div class="module-actions"><span>在线巡检终端 <b>18 / 19</b></span><button class="active">实时巡检</button><button>缺陷台账</button><button data-action="patrol-task">创建巡检任务</button></div>
+        <div class="module-actions"><span>在线巡检终端 <b>18 / 19</b></span><button class="active" data-action="inspection-live">实时巡检</button><button data-action="inspection-defects">缺陷台账</button><button data-action="patrol-task">创建巡检任务</button></div>
       </header>
       <div class="module-grid">
         <section class="module-card patrol-state">
-          <div class="card-head"><h3>无人机巡检任务</h3><span class="data-badge">执行中</span></div>
-          <div class="drone-status"><div class="drone-orbit"><i>✣</i></div><div><strong>UAV-03 · 坝区巡检</strong><small>航线 LJ-XJ-0729-04</small><b>68% 完成</b></div></div>
+          <div class="card-head"><h3>无人机巡检任务</h3><span class="data-badge" id="inspectionState">载入中</span></div>
+          <div class="drone-status"><div class="drone-orbit"><i>✣</i></div><div><strong id="inspectionTitle">UAV-03 · 坝区巡检</strong><small id="inspectionRoute">航线 LJ-XJ-0729-04</small><b id="inspectionProgress">--% 完成</b></div></div>
           <div class="route-progress"><span>航线进度 <b>3.8 / 5.6 km</b></span><div class="progress-track"><i></i></div>
             <div class="patrol-point done"><i></i><div><b>左坝肩边坡</b><small>已采集 42 张影像</small></div><em>正常</em></div>
             <div class="patrol-point done"><i></i><div><b>坝顶启闭机房</b><small>温度 36.2℃</small></div><em>正常</em></div>
@@ -848,6 +848,194 @@
     }
   }
 
+  async function hydrateInspection() {
+    try {
+      const response = await fetch("/api/inspections");
+      if (!response.ok) throw new Error("巡检任务载入失败");
+      const payload = await response.json();
+      const task = payload.tasks.find((item) => item.state === "running") || payload.tasks[0];
+      if (!task || !$("#inspectionTitle")) return;
+      const stateNames = { planned: "待派发", assigned: "已派发", running: "执行中", paused: "已暂停", reviewing: "待复核", completed: "已完成", cancelled: "已取消" };
+      $("#inspectionState").textContent = stateNames[task.state] || task.state;
+      $("#inspectionTitle").textContent = `${task.vehicle} · ${task.title}`;
+      $("#inspectionRoute").textContent = `航线 ${task.route_code} · ${task.assignee}`;
+      $("#inspectionProgress").textContent = `${task.progress}% 完成 · 缺陷 ${task.defect_count} 项`;
+      const points = task.points.map((point) => {
+        const done = point.status === "checked";
+        const result = done ? point.finding : "等待到达检查点";
+        const status = done ? (point.severity === "normal" ? "正常" : "已标记") : "待执行";
+        return `<div class="patrol-point ${done ? "done" : ""}"><i></i><div><b>${point.name}</b><small>${result}</small></div><em>${status}</em></div>`;
+      }).join("");
+      $(".route-progress .patrol-point")?.parentElement.querySelectorAll(".patrol-point").forEach((node) => node.remove());
+      $(".route-progress").insertAdjacentHTML("beforeend", points);
+    } catch (error) {
+      toast(error.message, "!");
+    }
+  }
+
+  async function hydrateDispatch(scenario = "moderate") {
+    if (!$("#dispatchPeak")) return;
+    try {
+      const [forecast, dispatch] = await Promise.all([
+        fetchJson(`/api/forecast?scenario=${scenario}&hours=24`),
+        fetchJson(`/api/dispatch/schemes?scenario=${scenario}&hours=24`),
+      ]);
+      if (!$("#dispatchPeak")) return;
+      const recommended = dispatch.schemes.find((item) => item.scheme_id === dispatch.recommended_scheme_id);
+      $("#dispatchPeak").innerHTML = `${forecast.summary.peak_inflow.toFixed(1)} <em>m³/s</em>`;
+      $("#dispatchPeakTime").textContent = `预计第 ${forecast.summary.peak_hour} 小时到达 · 可信度 ${forecast.summary.confidence}%`;
+      $("#dispatchLevel").innerHTML = `${forecast.current.level.toFixed(2)}<em>m</em>`;
+      $("#dispatchRain").innerHTML = `${forecast.summary.total_rainfall.toFixed(1)}<em>mm</em>`;
+      $("#dispatchRecommended").textContent = `${recommended.name} · 评分 ${recommended.score}`;
+      const actions = [];
+      let previous = null;
+      for (const step of recommended.steps) {
+        if (!previous || Math.max(...step.gate_openings.map((value, index) => Math.abs(value - previous[index]))) >= 5) {
+          actions.push(step);
+        }
+        previous = step.gate_openings;
+        if (actions.length >= 4) break;
+      }
+      $("#dispatchSteps").innerHTML = actions.map((step, index) => `<div class="plan-step"><i>${String(index + 1).padStart(2, "0")}</i><div><b>第 ${step.hour} 小时调整闸门</b><small>${step.gate_openings.map((value, gate) => `G0${gate + 1} ${value}%`).join(" / ")}</small></div><em>预计 ${step.outflow.toFixed(1)}m³/s</em></div>`).join("");
+      const chart = echarts.getInstanceByDom($("#dispatchChart"));
+      chart?.setOption({
+        xAxis: { data: recommended.steps.map((step) => `${step.hour}h`) },
+        series: [
+          { data: recommended.steps.map((step) => step.inflow) },
+          { data: recommended.steps.map((step) => step.outflow) },
+        ],
+      });
+      state.decision.recommendedScheme = recommended;
+    } catch (error) {
+      $("#dispatchPeakTime").textContent = `数据载入失败：${error.message}`;
+    }
+  }
+
+  async function hydrateHydrology(showForecast = false) {
+    if (!$("#hydroStationRows")) return;
+    try {
+      const [stations, quality, forecast] = await Promise.all([
+        fetchJson("/api/stations"), fetchJson("/api/data-quality"),
+        showForecast ? fetchJson("/api/forecast?scenario=moderate&hours=24") : Promise.resolve(null),
+      ]);
+      $("#hydroQuality").textContent = `${quality.score.toFixed(1)}分`;
+      $("#hydroStationRows").innerHTML = stations.stations.map((item) => {
+        const primary = item.water_level != null ? `水位 ${item.water_level.toFixed(2)}m` : `累计雨量 ${(item.rainfall || 0).toFixed(1)}mm`;
+        const flow = item.flow != null ? item.flow.toFixed(1) : "—";
+        const trend = item.trend > 0 ? `↑ ${item.trend.toFixed(2)}` : item.trend < 0 ? `↓ ${Math.abs(item.trend).toFixed(2)}` : "稳定";
+        return `<div class="hydro-row"><span><b>${escapeText(item.station_name)}</b><small>${primary} · 质量 ${item.quality}</small></span><strong>${flow}</strong><em>${trend}</em></div>`;
+      }).join("");
+      if (forecast) {
+        const chart = echarts.getInstanceByDom($("#hydrologyChart"));
+        chart?.setOption({
+          xAxis: { data: forecast.points.map((item) => item.timestamp.slice(11, 16)) },
+          series: [{ data: forecast.points.map((item) => item.rainfall) }],
+        });
+        toast(`已载入未来 24 小时预报，累计降雨 ${forecast.summary.total_rainfall}mm`);
+      }
+    } catch (error) {
+      $("#hydroStationRows").innerHTML = `<div class="decision-empty">测站数据载入失败：${escapeText(error.message)}</div>`;
+    }
+  }
+
+  async function showInspectionDefects(button) {
+    button.disabled = true;
+    try {
+      const payload = await fetchJson("/api/inspections");
+      const defects = payload.tasks.flatMap((task) => task.points
+        .filter((point) => point.severity !== "normal")
+        .map((point) => ({ ...point, task_id: task.task_id, task_title: task.title })));
+      const rows = defects.map((item) => `<div class="api-data-row"><span><b>${escapeText(item.name)}</b><small>${escapeText(item.task_id)} · ${escapeText(item.asset_id)}</small></span><strong>${escapeText(item.severity)}</strong><em>${escapeText(item.finding || "待复核")}</em></div>`).join("");
+      showApiPanel("巡检缺陷台账", `<div class="api-kpis"><div><small>巡检任务</small><b>${payload.summary.total}</b><span>执行中 ${payload.summary.running}</span></div><div><small>累计缺陷</small><b>${payload.summary.defects}</b><span>检查点自动汇总</span></div><div><small>平均进度</small><b>${payload.summary.average_progress}%</b><span>超期 ${payload.summary.overdue}</span></div></div><div class="api-section-title">缺陷明细</div><div class="api-data-list">${rows || '<div class="decision-empty">暂无巡检缺陷</div>'}</div>`);
+    } catch (error) { toast(error.message, "!"); }
+    finally { button.disabled = false; }
+  }
+
+  async function createPatrolTask() {
+    const payload = {
+      title: "溢洪设施班前专项检查", route_code: `LJ-LIN-${Date.now().toString().slice(-6)}`,
+      assignee: "巡检二班", vehicle: "UAV-05", priority: "high", duration_minutes: 75,
+      points: [
+        { name: "G01 启闭机", asset_id: "G01", method: "红外测温+声纹" },
+        { name: "G03 工作闸门", asset_id: "G03", method: "可见光+振动" },
+        { name: "溢洪道消力池", asset_id: "SPILL-01", method: "倾斜摄影" },
+      ],
+    };
+    const response = await fetch("/api/inspections", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "巡检任务创建失败");
+    toast(`巡检任务 ${result.task_id} 已创建`);
+    await hydrateInspection();
+  }
+
+  function showApiPanel(title, content) {
+    let dialog = $("#apiPanelDialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "apiPanelDialog";
+      dialog.className = "api-panel-dialog";
+      document.body.appendChild(dialog);
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog || event.target.closest("[data-close-api-panel]")) dialog.close();
+      });
+    }
+    dialog.innerHTML = `<div class="api-panel-shell"><header><div><small>综合运营业务接口</small><h3>${escapeText(title)}</h3></div><button data-close-api-panel>×</button></header><div class="api-panel-content">${content}</div></div>`;
+    dialog.showModal();
+  }
+
+  async function hydrateOperations() {
+    if (!$("#operationHealth")) return;
+    try {
+      const [overview, incidents] = await Promise.all([
+        fetchJson("/api/operations/overview"),
+        fetchJson("/api/incidents/dashboard"),
+      ]);
+      if (!$("#operationHealth")) return;
+      $("#operationHealth").textContent = overview.asset_summary.average_health.toFixed(1);
+      $("#operationAssetCount").textContent = `关键资产 ${overview.asset_summary.listed_key_assets} 项 · 总台账 ${overview.asset_summary.asset_count} 项`;
+      $("#maintenanceCount").textContent = overview.maintenance_summary.candidate_count;
+      $("#maintenanceHours").textContent = `前五项预计 ${overview.maintenance_summary.planned_labor_hours} 工时`;
+      $("#operationOrderSummary").innerHTML = `<b>${overview.work_orders.total}</b> 项 · 超期 ${overview.work_orders.overdue}`;
+      const statusName = { pending: "待接单", accepted: "已接单", processing: "处理中", reviewing: "复核中", completed: "已完成", closed: "已关闭" };
+      $("#operationOrders").innerHTML = overview.work_orders.items.slice(0, 3).map((order) => `<div class="order"><div><b>${escapeText(order.title)}</b><small>${escapeText(order.asset_id)} · ${escapeText(order.team)}</small></div><em>${statusName[order.status] || order.status}</em><time>截止 ${order.due_at.slice(5, 16).replace("T", " ")}</time></div>`).join("");
+      const pendingOrders = overview.work_orders.total - (overview.work_orders.status_counts.completed || 0) - (overview.work_orders.status_counts.closed || 0);
+      const metrics = [
+        ["巡检任务", overview.inspections.active], ["巡检缺陷", overview.inspections.defects],
+        ["活动事件", incidents.summary.active], ["超时步骤", incidents.summary.overdue_actions],
+        ["待处理工单", pendingOrders], ["超期工单", overview.work_orders.overdue],
+      ];
+      $("#operationMetrics").innerHTML = metrics.map((item) => `<div class="sensor-cell"><b>${item[1]}</b><small>${item[0]}</small></div>`).join("");
+      $("#incidentSummary").textContent = `平均处置进度 ${incidents.summary.average_progress}%`;
+    } catch (error) {
+      $("#incidentSummary").textContent = `运营接口异常：${error.message}`;
+    }
+  }
+
+  async function showSupplyDashboard(button) {
+    button.disabled = true;
+    try {
+      const dashboard = await fetchJson("/api/supply/dashboard?days=7");
+      const plan = dashboard.today_plan;
+      const rows = plan.allocations.map((item) => `<div class="api-data-row"><span><b>${escapeText(item.user_name)}</b><small>${item.category} · 需求 ${item.demand} 万m³</small></span><strong>${item.allocated}</strong><em>${item.guarantee_rate}%</em></div>`).join("");
+      const scenarios = dashboard.scenario_comparison.scenarios.map((item) => `<div class="api-stat"><small>${item.scenario}</small><b>${item.guarantee_rate}%</b><span>缺水 ${item.shortage} 万m³</span></div>`).join("");
+      showApiPanel("供水调度计划", `<div class="api-kpis"><div><small>七日平均需水</small><b>${dashboard.forecast.average_daily_demand}</b><span>万m³/日</span></div><div><small>今日供水保障率</small><b>${plan.summary.guarantee_rate}%</b><span>输水效率 ${plan.summary.conveyance_efficiency}%</span></div><div><small>今日计划下泄</small><b>${plan.summary.gross_release}</b><span>万m³</span></div></div><p class="api-recommendation">${escapeText(dashboard.recommendation)}</p><div class="api-section-title">用水户分配结果</div><div class="api-data-list">${rows}</div><div class="api-section-title">情景方案对比</div><div class="api-stat-grid">${scenarios}</div>`);
+    } catch (error) { toast(error.message, "!"); }
+    finally { button.disabled = false; }
+  }
+
+  async function showShiftHandover(button) {
+    button.disabled = true;
+    try {
+      const handover = await fetchJson("/api/operations/shift-handover?outgoing=运行甲值&incoming=运行乙值");
+      const pending = handover.pending_items.slice(0, 8).map((item) => `<div class="api-data-row"><span><b>${escapeText(item.title)}</b><small>${escapeText(item.id)} · ${escapeText(item.owner)}</small></span><strong>${escapeText(item.status)}</strong><em>${escapeText(item.deadline)}</em></div>`).join("");
+      const checks = handover.confirmations.map((item) => `<label class="api-check"><input type="checkbox"><span>${escapeText(item.label)}</span>${item.required ? "<em>必核</em>" : ""}</label>`).join("");
+      showApiPanel("交接班摘要", `<div class="api-handover-head"><b>${escapeText(handover.outgoing)}</b><i>→</i><b>${escapeText(handover.incoming)}</b><span>${escapeText(handover.handover_id)}</span></div><p class="api-recommendation">${escapeText(handover.operating_summary)}</p><div class="api-section-title">未闭环事项 ${handover.pending_count} 项</div><div class="api-data-list">${pending || '<div class="decision-empty">暂无未闭环事项</div>'}</div><div class="api-section-title">接班确认清单</div><div class="api-check-list">${checks}</div>`);
+    } catch (error) { toast(error.message, "!"); }
+    finally { button.disabled = false; }
+  }
+
   function bindModuleActions() {
     $$("[data-action]", $("#moduleContent")).forEach((btn) => btn.addEventListener("click", () => {
       const messages = {
@@ -863,6 +1051,22 @@
         hydrateDecision();
         return;
       }
+      if (btn.dataset.action === "dispatch-live") {
+        hydrateDispatch("moderate"); toast("已切换实时调度边界"); return;
+      }
+      if (btn.dataset.action === "dispatch-simulation" || btn.dataset.action === "run-scheme") {
+        hydrateDispatch("heavy"); toast("正在按大雨场景重新推演"); return;
+      }
+      if (btn.dataset.action === "dispatch-report") {
+        fetchJson("/api/reports/operations?scenario=moderate").then((report) => {
+          showApiPanel("防洪调度简报", `<p class="api-recommendation">${escapeText(report.headline)}</p><div class="api-section-title">运行关注</div><div class="api-data-list">${report.concerns.map((item) => `<div class="api-data-row"><span><b>${escapeText(item)}</b></span><strong>关注</strong><em>${report.report_date}</em></div>`).join("")}</div>`);
+        }).catch((error) => toast(error.message, "!"));
+        return;
+      }
+      if (btn.dataset.action === "hydro-live") { hydrateHydrology(false); toast("已刷新实时水雨情"); return; }
+      if (btn.dataset.action === "hydro-forecast") { hydrateHydrology(true); return; }
+      if (btn.dataset.action === "inspection-live") { hydrateInspection(); toast("巡检任务已刷新"); return; }
+      if (btn.dataset.action === "inspection-defects") { showInspectionDefects(btn); return; }
       if (btn.dataset.action === "meeting-record") {
         const names = { light: "小雨", moderate: "中雨", heavy: "大雨", extreme: "极端降雨" };
         $("#meetingScenario").textContent = names[state.decision.scenario] || state.decision.scenario;
@@ -872,6 +1076,19 @@
       }
       if (btn.dataset.action === "export-hydro") {
         window.location.assign("/api/export/hydrology.csv");
+      }
+      if (btn.dataset.action === "patrol-task") {
+        btn.disabled = true;
+        createPatrolTask().catch((error) => toast(error.message, "!")).finally(() => { btn.disabled = false; });
+        return;
+      }
+      if (btn.dataset.action === "load-supply") {
+        showSupplyDashboard(btn);
+        return;
+      }
+      if (btn.dataset.action === "shift-handover") {
+        showShiftHandover(btn);
+        return;
       }
       toast(messages[btn.dataset.action] || "操作已完成");
       btn.classList.add("active");
@@ -904,6 +1121,10 @@
         $("#scenarioSelect").addEventListener("change", hydrateDecision);
         hydrateDecision();
       }
+      if (page === "inspection") hydrateInspection();
+      if (page === "engineering") hydrateOperations();
+      if (page === "dispatch") hydrateDispatch();
+      if (page === "hydrology") hydrateHydrology();
     }, 170);
   }
 
@@ -943,13 +1164,31 @@
     }
   }
 
-  async function loadAlerts() {
+  async function loadAlerts(filter = "all") {
     try {
-      const alerts = await (await fetch("/api/alerts")).json();
+      const url = filter === "pending" ? "/api/alerts?handled=false" : "/api/alerts";
+      const alerts = await fetchJson(url);
       $("#alarmList").innerHTML = alerts.map((a) => `<div class="alarm-item ${a.handled ? "handled" : ""}">
         <i>${a.handled ? "✓" : "!"}</i>
-        <div><b>${a.source}</b><small>${a.title}</small></div><time>${new Date(a.occurred_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
-      </div>`).join("");
+        <div><b>${escapeText(a.source)}</b><small>${escapeText(a.title)}</small></div><time>${new Date(a.occurred_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
+        ${a.handled ? "" : `<button data-ack-alert="${a.alert_id}">处置</button>`}
+      </div>`).join("") || '<div class="decision-empty">当前筛选条件下没有事件</div>';
+      $$("[data-ack-alert]", $("#alarmList")).forEach((button) => button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await fetchJson(`/api/alerts/${button.dataset.ackAlert}/acknowledge`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ operator: "运行值班员" }),
+          });
+          toast("告警已确认并写入审计记录");
+          await loadAlerts(filter);
+        } catch (error) { toast(error.message, "!"); button.disabled = false; }
+      }));
+      const pending = alerts.filter((item) => !item.handled).length;
+      const allButton = $('[data-alert-filter="all"]');
+      const pendingButton = $('[data-alert-filter="pending"]');
+      if (allButton) allButton.textContent = `全部 ${filter === "all" ? alerts.length : ""}`.trim();
+      if (pendingButton) pendingButton.textContent = `待处置 ${pending}`;
     } catch {
       $("#alarmList").innerHTML = '<div class="alarm-item"><i>!</i><div><b>事件服务暂离线</b><small>等待自动重连</small></div></div>';
     }
@@ -959,7 +1198,22 @@
     const response = await fetch("/api/command", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
-    return response.json();
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "指令提交失败");
+    return result;
+  }
+
+  async function executeCommand(payload) {
+    const submitted = await sendCommand(payload);
+    const commandId = submitted.command_id;
+    let result = submitted;
+    for (const nextState of ["approved", "executing", "completed"]) {
+      result = await fetchJson(`/api/commands/${commandId}/transition`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: nextState, operator: "运行值班员" }),
+      });
+    }
+    return result;
   }
 
   renderGates();
@@ -972,6 +1226,18 @@
   // ---------- Interaction ----------
   $$(".nav-tabs button").forEach((btn) => btn.addEventListener("click", () => showPage(btn.dataset.page)));
   window.addEventListener("popstate", () => showPage(location.hash.slice(1) || "overview", false));
+  $$("[data-alert-filter]").forEach((button) => button.addEventListener("click", () => {
+    $$("[data-alert-filter]").forEach((item) => item.classList.remove("active"));
+    button.classList.add("active");
+    loadAlerts(button.dataset.alertFilter);
+  }));
+  $("#trendDetailBtn").addEventListener("click", async () => {
+    try {
+      const forecast = await fetchJson("/api/forecast?scenario=moderate&hours=24");
+      const rows = forecast.points.slice(0, 12).map((item) => `<div class="api-data-row"><span><b>${item.timestamp.slice(11, 16)}</b><small>预报降雨 ${item.rainfall.toFixed(1)}mm</small></span><strong>${item.level.toFixed(2)}m</strong><em>${item.inflow.toFixed(1)}m³/s</em></div>`).join("");
+      showApiPanel("24小时水位流量详情", `<div class="api-kpis"><div><small>累计降雨</small><b>${forecast.summary.total_rainfall}</b><span>mm</span></div><div><small>预报洪峰</small><b>${forecast.summary.peak_inflow}</b><span>m³/s</span></div><div><small>最高水位</small><b>${forecast.summary.peak_level}</b><span>m</span></div></div><div class="api-section-title">逐时预报过程</div><div class="api-data-list">${rows}</div>`);
+    } catch (error) { toast(error.message, "!"); }
+  });
 
   $$(".mode-switch button").forEach((btn) => btn.addEventListener("click", () => {
     $$(".mode-switch button").forEach((b) => b.classList.remove("active"));
@@ -1054,8 +1320,8 @@
     const gate = +$("#gateSelect").value;
     const opening = +$("#openingRange").value;
     try {
-      const result = await sendCommand({ type: "gate", gate, opening });
-      state.gates[gate] = opening;
+      const result = await executeCommand({ type: "gate", gate, opening });
+      state.gates[gate] = result.device?.opening ?? opening;
       renderGates();
       groups.flow.visible = true;
       state.layers.flow = true;

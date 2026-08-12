@@ -119,6 +119,121 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(result["status"], "ok")
         self.assertEqual(set(result["components"].values()), {"healthy"})
 
+    def test_inspection_lifecycle_and_defect_work_order(self) -> None:
+        task = self.service.create_inspection_task({
+            "title": "闸门专项巡检", "route_code": "RT-GATE-01", "assignee": "巡检甲班",
+            "points": [
+                {"point_id": "P1", "name": "一号闸门", "asset_id": "G01"},
+                {"point_id": "P2", "name": "二号闸门", "asset_id": "G02"},
+            ],
+        })
+        task_id = task["task_id"]
+        self.service.transition_inspection_task(task_id, {"state": "assigned"})
+        self.service.transition_inspection_task(task_id, {"state": "running"})
+        first = self.service.record_inspection_point(task_id, "P1", {
+            "finding": "制动器温度偏高", "severity": "major", "measured_value": 71.2,
+            "measured_unit": "℃",
+        })
+        self.assertIsNotNone(first["generated_work_order"])
+        self.service.record_inspection_point(task_id, "P2", {
+            "finding": "运行正常", "severity": "normal",
+        })
+        reviewing = self.service.transition_inspection_task(task_id, {"state": "reviewing"})
+        self.assertEqual(reviewing["progress"], 100)
+        completed = self.service.transition_inspection_task(task_id, {"state": "completed"})
+        self.assertEqual(completed["state"], "completed")
+
+    def test_incomplete_inspection_cannot_be_reviewed(self) -> None:
+        task = self.service.create_inspection_task({
+            "title": "短任务", "route_code": "RT-02", "assignee": "乙班",
+            "points": [{"name": "点一", "asset_id": "A1"}, {"name": "点二", "asset_id": "A2"}],
+        })
+        self.service.transition_inspection_task(task["task_id"], {"state": "assigned"})
+        self.service.transition_inspection_task(task["task_id"], {"state": "running"})
+        with self.assertRaises(ConflictError):
+            self.service.transition_inspection_task(task["task_id"], {"state": "reviewing"})
+
+    def test_maintenance_emergency_and_operations_reports(self) -> None:
+        plan = self.service.maintenance_plan()
+        self.assertEqual(plan["summary"]["candidate_count"], 9)
+        self.assertGreater(plan["items"][0]["priority_score"], 0)
+        readiness = self.service.emergency_check("extreme_rain")
+        self.assertIn(readiness["level"], {"完备", "基本完备", "存在缺口"})
+        report = self.service.operations_report()
+        self.assertIn("indicators", report)
+        self.assertIn("next_shift", report)
+
+    def test_supply_forecast_plan_and_validation(self) -> None:
+        forecast = self.service.supply_demand_forecast(5, 31, 4)
+        self.assertEqual(len(forecast["points"]), 5)
+        plan = self.service.supply_plan({"available_water": 125, "reserve_water": 20})
+        self.assertEqual(len(plan["allocations"]), 6)
+        self.assertLessEqual(plan["summary"]["allocated"], 105)
+        with self.assertRaises(ValidationError):
+            self.service.supply_plan({"demands": {"UNKNOWN": 10}})
+
+    def test_incident_full_lifecycle_and_resources(self) -> None:
+        incident = self.service.create_incident({
+            "title": "主通信链路中断", "incident_type": "communication", "level": "III",
+            "location": "中心机房", "description": "主链路连续中断超过一分钟", "reporter": "值班员",
+        })
+        incident_id = incident["incident_id"]
+        self.service.transition_incident(incident_id, {"state": "verified", "note": "确认主链路故障"})
+        responding = self.service.transition_incident(incident_id, {"state": "responding", "note": "启动通信保障预案"})
+        for action in responding["actions"]:
+            self.service.complete_incident_action(incident_id, action["action_id"], {
+                "result": "已按预案完成", "operator": action["owner"],
+            })
+        resource = self.service.dispatch_incident_resource(incident_id, {
+            "resource_id": "SAT-01", "name": "卫星电话", "quantity": 2,
+        })
+        self.assertEqual(resource["resources"][0]["quantity"], 2)
+        controlled = self.service.transition_incident(incident_id, {"state": "controlled", "note": "备用链路运行稳定"})
+        self.assertEqual(controlled["progress"], 100)
+        self.service.transition_incident(incident_id, {"state": "recovering", "note": "主链路修复观察"})
+        closed = self.service.transition_incident(incident_id, {"state": "closed", "note": "更换光模块并完善月度切换测试"})
+        self.assertEqual(closed["state"], "closed")
+
+    def test_incident_cannot_be_controlled_before_actions_complete(self) -> None:
+        incident = self.service.create_incident({
+            "title": "取水口水质异常", "incident_type": "water_pollution", "level": "II",
+            "location": "北岸取水口", "description": "浊度快速上升", "reporter": "水质员",
+        })
+        self.service.transition_incident(incident["incident_id"], {"state": "verified"})
+        self.service.transition_incident(incident["incident_id"], {"state": "responding"})
+        with self.assertRaises(ConflictError):
+            self.service.transition_incident(incident["incident_id"], {"state": "controlled"})
+
+    def test_operations_overview_aggregates_business_domains(self) -> None:
+        overview = self.service.operations_overview()
+        self.assertIn("asset_summary", overview)
+        self.assertIn("maintenance_top", overview)
+        self.assertEqual(len(overview["maintenance_top"]), 5)
+        self.assertIn("status_counts", overview["work_orders"])
+        self.assertIn("active", overview["incidents"])
+
+    def test_supply_dashboard_combines_forecast_and_plan(self) -> None:
+        dashboard = self.service.supply_dashboard(5)
+        self.assertEqual(len(dashboard["forecast"]["points"]), 5)
+        self.assertEqual(len(dashboard["today_plan"]["allocations"]), 6)
+        self.assertEqual(len(dashboard["scenario_comparison"]["scenarios"]), 3)
+        self.assertIn("domestic", dashboard["category_totals"])
+
+    def test_incident_dashboard_exposes_command_information(self) -> None:
+        dashboard = self.service.incident_dashboard()
+        self.assertGreaterEqual(dashboard["summary"]["active"], 1)
+        self.assertIn("III", dashboard["level_counts"])
+        self.assertGreaterEqual(len(dashboard["recent_timeline"]), 1)
+
+    def test_shift_handover_collects_pending_business(self) -> None:
+        handover = self.service.shift_handover("甲值", "乙值")
+        self.assertEqual(handover["outgoing"], "甲值")
+        self.assertEqual(handover["incoming"], "乙值")
+        self.assertEqual(handover["pending_count"], len(handover["pending_items"]))
+        self.assertTrue(any(item["required"] for item in handover["confirmations"]))
+        with self.assertRaises(ValidationError):
+            self.service.shift_handover("", "乙值")
+
     def test_data_quality_report(self) -> None:
         result = self.service.data_quality()
         self.assertEqual(result["station_count"], 6)

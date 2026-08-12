@@ -19,6 +19,12 @@ from .models import (
     CommandState,
     DeviceState,
     GateState,
+    InspectionPoint,
+    InspectionState,
+    InspectionTask,
+    Incident,
+    IncidentAction,
+    IncidentState,
     PumpState,
     StationReading,
     WorkOrder,
@@ -99,6 +105,40 @@ class TwinRepository:
             ),
         }
         self.commands: dict[str, dict[str, object]] = {}
+        self.inspection_tasks: dict[str, InspectionTask] = {
+            "PAT-260729-04": InspectionTask(
+                task_id="PAT-260729-04", title="坝区重点部位飞巡", route_code="LJ-XJ-0729-04",
+                assignee="巡检一班", vehicle="UAV-03", state=InspectionState.RUNNING,
+                priority="high", planned_start=now - timedelta(minutes=35),
+                deadline=now + timedelta(minutes=25), created_by="运行值班长",
+                started_at=now - timedelta(minutes=32),
+                points=[
+                    InspectionPoint("PT-01", "左坝肩", "DAM-LA", "可见光+红外", status="checked", finding="未见异常", checked_at=now - timedelta(minutes=25)),
+                    InspectionPoint("PT-02", "坝顶启闭机房", "G03", "可见光+声纹", status="checked", finding="减速箱附近存在间歇异响", severity="minor", measured_value=3.42, measured_unit="mm/s", checked_at=now - timedelta(minutes=12)),
+                    InspectionPoint("PT-03", "下游坝面", "DAM-DS", "裂缝识别"),
+                    InspectionPoint("PT-04", "右岸边坡", "SLOPE-R", "倾斜摄影"),
+                ],
+            )
+        }
+        self._inspection_sequence = itertools.count(5)
+        self._incident_sequence = itertools.count(2)
+        self.incidents: dict[str, Incident] = {
+            "INC-260729-001": Incident(
+                incident_id="INC-260729-001", title="G03 启闭机振动异常",
+                incident_type="equipment_failure", level="III", source="边缘诊断网关",
+                location="东岸溢洪道 G03", description="振动有效值连续三次超过关注阈值。",
+                reporter="自动监测系统", commander="运行值班长", state=IncidentState.RESPONDING,
+                occurred_at=now - timedelta(minutes=34), reported_at=now - timedelta(minutes=31),
+                actions=[
+                    IncidentAction("A01", "限制 G03 开度变化幅度", "调度值班员", 5, status="completed", result="限制为每步 8%", completed_by="调度甲", completed_at=now - timedelta(minutes=27)),
+                    IncidentAction("A02", "现场复核减速箱和制动器", "机械班组", 20, status="in_progress"),
+                    IncidentAction("A03", "准备相邻闸门替代泄量方案", "水库调度组", 30),
+                    IncidentAction("A04", "形成异常设备隔离建议", "机电负责人", 45),
+                ],
+                resources=[{"resource_id": "TEAM-M01", "name": "机械抢修一组", "quantity": 1, "status": "dispatched"}],
+                timeline=[{"time": (now - timedelta(minutes=31)).isoformat(timespec="seconds"), "operator": "系统", "event": "事件自动建档"}],
+            )
+        }
         self.audit_entries: list[AuditEntry] = []
 
     def _copy(self, value: T) -> T:
@@ -292,6 +332,196 @@ class TwinRepository:
         with self._lock:
             limit = max(1, min(limit, 200))
             return self._copy(list(reversed(self.audit_entries[-limit:])))
+
+    def list_inspection_tasks(self, state: str | None = None) -> list[InspectionTask]:
+        with self._lock:
+            values = list(self.inspection_tasks.values())
+            if state:
+                values = [task for task in values if task.state.value == state]
+            values.sort(key=lambda task: (task.deadline, task.task_id))
+            return self._copy(values)
+
+    def get_inspection_task(self, task_id: str) -> InspectionTask:
+        with self._lock:
+            task = self.inspection_tasks.get(task_id)
+            if not task:
+                raise NotFoundError(f"巡检任务 {task_id} 不存在")
+            return self._copy(task)
+
+    def create_inspection_task(
+        self, title: str, route_code: str, assignee: str, vehicle: str,
+        priority: str, duration_minutes: int, points: list[InspectionPoint], operator: str,
+    ) -> InspectionTask:
+        with self._lock:
+            now = datetime.now()
+            task_id = f"PAT-{now:%y%m%d}-{next(self._inspection_sequence):02d}"
+            task = InspectionTask(
+                task_id, title, route_code, assignee, vehicle, InspectionState.PLANNED,
+                priority, now, now + timedelta(minutes=duration_minutes), points, operator,
+            )
+            self.inspection_tasks[task_id] = task
+            self.append_audit("create_inspection_task", operator, task_id, f"{route_code}/{len(points)}个检查点")
+            return self._copy(task)
+
+    def transition_inspection_task(
+        self, task_id: str, new_state: InspectionState, operator: str, note: str = "",
+    ) -> InspectionTask:
+        transitions = {
+            InspectionState.PLANNED: {InspectionState.ASSIGNED, InspectionState.CANCELLED},
+            InspectionState.ASSIGNED: {InspectionState.RUNNING, InspectionState.CANCELLED},
+            InspectionState.RUNNING: {InspectionState.PAUSED, InspectionState.REVIEWING, InspectionState.CANCELLED},
+            InspectionState.PAUSED: {InspectionState.RUNNING, InspectionState.CANCELLED},
+            InspectionState.REVIEWING: {InspectionState.COMPLETED, InspectionState.RUNNING},
+            InspectionState.COMPLETED: set(), InspectionState.CANCELLED: set(),
+        }
+        with self._lock:
+            task = self.inspection_tasks.get(task_id)
+            if not task:
+                raise NotFoundError(f"巡检任务 {task_id} 不存在")
+            if new_state not in transitions[task.state]:
+                raise ConflictError(f"巡检任务不能从 {task.state.value} 变更为 {new_state.value}")
+            if new_state is InspectionState.REVIEWING and any(
+                point.required and point.status != "checked" for point in task.points
+            ):
+                raise ConflictError("必检点尚未全部完成，不能提交复核")
+            previous = task.state
+            task.state = new_state
+            now = datetime.now()
+            if new_state is InspectionState.RUNNING and task.started_at is None:
+                task.started_at = now
+            if new_state is InspectionState.COMPLETED:
+                task.finished_at = now
+            if note:
+                task.notes.append(f"{now:%m-%d %H:%M} {operator}：{note}")
+            self.append_audit("transition_inspection", operator, task_id, f"{previous.value} -> {new_state.value}")
+            return self._copy(task)
+
+    def record_inspection_point(
+        self, task_id: str, point_id: str, finding: str, severity: str,
+        measured_value: float | None, measured_unit: str, operator: str,
+    ) -> InspectionTask:
+        with self._lock:
+            task = self.inspection_tasks.get(task_id)
+            if not task:
+                raise NotFoundError(f"巡检任务 {task_id} 不存在")
+            if task.state not in {InspectionState.RUNNING, InspectionState.PAUSED}:
+                raise ConflictError("只有执行中或暂停的任务可以上报检查结果")
+            point = next((item for item in task.points if item.point_id == point_id), None)
+            if not point:
+                raise NotFoundError(f"检查点 {point_id} 不存在")
+            point.status, point.finding, point.severity = "checked", finding, severity
+            point.measured_value, point.measured_unit, point.checked_at = measured_value, measured_unit, datetime.now()
+            self.append_audit("record_inspection_point", operator, f"{task_id}/{point_id}", f"{severity}: {finding}")
+            return self._copy(task)
+
+    def list_incidents(self, state: str | None = None, level: str | None = None) -> list[Incident]:
+        with self._lock:
+            values = list(self.incidents.values())
+            if state:
+                values = [item for item in values if item.state.value == state]
+            if level:
+                values = [item for item in values if item.level == level]
+            values.sort(key=lambda item: item.reported_at, reverse=True)
+            return self._copy(values)
+
+    def get_incident(self, incident_id: str) -> Incident:
+        with self._lock:
+            incident = self.incidents.get(incident_id)
+            if not incident:
+                raise NotFoundError(f"事件 {incident_id} 不存在")
+            return self._copy(incident)
+
+    def create_incident(
+        self, title: str, incident_type: str, level: str, source: str,
+        location: str, description: str, reporter: str, commander: str,
+        actions: list[IncidentAction],
+    ) -> Incident:
+        with self._lock:
+            now = datetime.now()
+            incident_id = f"INC-{now:%y%m%d}-{next(self._incident_sequence):03d}"
+            incident = Incident(
+                incident_id, title, incident_type, level, source, location, description,
+                reporter, commander, IncidentState.REPORTED, now, now, actions,
+                timeline=[{"time": now.isoformat(timespec="seconds"), "operator": reporter, "event": "事件上报并建档"}],
+            )
+            self.incidents[incident_id] = incident
+            self.append_audit("create_incident", reporter, incident_id, f"{level}级/{title}")
+            return self._copy(incident)
+
+    def transition_incident(
+        self, incident_id: str, state: IncidentState, operator: str, note: str,
+    ) -> Incident:
+        transitions = {
+            IncidentState.REPORTED: {IncidentState.VERIFIED, IncidentState.FALSE_ALARM},
+            IncidentState.VERIFIED: {IncidentState.RESPONDING, IncidentState.FALSE_ALARM},
+            IncidentState.RESPONDING: {IncidentState.CONTROLLED},
+            IncidentState.CONTROLLED: {IncidentState.RECOVERING},
+            IncidentState.RECOVERING: {IncidentState.CLOSED},
+            IncidentState.CLOSED: set(), IncidentState.FALSE_ALARM: set(),
+        }
+        with self._lock:
+            incident = self.incidents.get(incident_id)
+            if not incident:
+                raise NotFoundError(f"事件 {incident_id} 不存在")
+            if state not in transitions[incident.state]:
+                raise ConflictError(f"事件不能从 {incident.state.value} 变更为 {state.value}")
+            if state is IncidentState.CONTROLLED and any(
+                action.mandatory and action.status != "completed" for action in incident.actions
+            ):
+                raise ConflictError("强制处置步骤未全部完成，事件不能转为已控制")
+            if state is IncidentState.CLOSED and not note.strip():
+                raise ConflictError("关闭事件必须填写复盘结论")
+            previous = incident.state
+            incident.state = state
+            now = datetime.now()
+            if state is IncidentState.CONTROLLED:
+                incident.controlled_at = now
+            if state in {IncidentState.CLOSED, IncidentState.FALSE_ALARM}:
+                incident.closed_at = now
+                incident.review_conclusion = note.strip()
+            incident.timeline.append({"time": now.isoformat(timespec="seconds"), "operator": operator, "event": note or f"状态变更为 {state.value}"})
+            self.append_audit("transition_incident", operator, incident_id, f"{previous.value} -> {state.value}")
+            return self._copy(incident)
+
+    def complete_incident_action(
+        self, incident_id: str, action_id: str, operator: str, result: str,
+    ) -> Incident:
+        with self._lock:
+            incident = self.incidents.get(incident_id)
+            if not incident:
+                raise NotFoundError(f"事件 {incident_id} 不存在")
+            if incident.state not in {IncidentState.VERIFIED, IncidentState.RESPONDING}:
+                raise ConflictError("当前事件状态不能执行处置步骤")
+            action = next((item for item in incident.actions if item.action_id == action_id), None)
+            if not action:
+                raise NotFoundError(f"处置步骤 {action_id} 不存在")
+            if action.status == "completed":
+                raise ConflictError(f"处置步骤 {action_id} 已完成")
+            action.status, action.result = "completed", result
+            action.completed_by, action.completed_at = operator, datetime.now()
+            incident.timeline.append({"time": action.completed_at.isoformat(timespec="seconds"), "operator": operator, "event": f"完成 {action.title}：{result}"})
+            self.append_audit("complete_incident_action", operator, f"{incident_id}/{action_id}", result)
+            return self._copy(incident)
+
+    def dispatch_incident_resource(
+        self, incident_id: str, resource_id: str, name: str, quantity: int, operator: str,
+    ) -> Incident:
+        with self._lock:
+            incident = self.incidents.get(incident_id)
+            if not incident:
+                raise NotFoundError(f"事件 {incident_id} 不存在")
+            if incident.state in {IncidentState.CLOSED, IncidentState.FALSE_ALARM}:
+                raise ConflictError("已关闭事件不能继续调派资源")
+            existing = next((item for item in incident.resources if item["resource_id"] == resource_id), None)
+            if existing:
+                existing["quantity"] = int(existing["quantity"]) + quantity
+                existing["status"] = "dispatched"
+            else:
+                incident.resources.append({"resource_id": resource_id, "name": name, "quantity": quantity, "status": "dispatched"})
+            now = datetime.now().isoformat(timespec="seconds")
+            incident.timeline.append({"time": now, "operator": operator, "event": f"调派{name} × {quantity}"})
+            self.append_audit("dispatch_incident_resource", operator, incident_id, f"{name} × {quantity}")
+            return self._copy(incident)
 
     def transaction(self, callback: Callable[["TwinRepository"], T]) -> T:
         """为需要同时修改多个聚合的操作提供显式事务边界。"""

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,7 +22,7 @@ SERVICE = WaterTwinService(ledger=LedgerStore(ROOT / "data" / "lanjing.db"))
 
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "LanjingTwin/2.1"
+    server_version = "LanjingTwin/2.3"
 
     def log_message(self, fmt: str, *args: object) -> None:
         from datetime import datetime
@@ -124,6 +125,60 @@ class Handler(SimpleHTTPRequestHandler):
             status = query.get("status", [None])[0]
             self._json(SERVICE.list_work_orders(status))
             return
+        if route == "/api/inspections":
+            self._execute(lambda: SERVICE.list_inspection_tasks(query.get("state", [None])[0]))
+            return
+        if route.startswith("/api/inspections/"):
+            task_id = route.rsplit("/", 1)[-1]
+            self._execute(lambda: SERVICE.repository.get_inspection_task(task_id).to_dict())
+            return
+        if route == "/api/maintenance/plan":
+            self._json(SERVICE.maintenance_plan())
+            return
+        if route == "/api/emergency/readiness":
+            self._execute(lambda: SERVICE.emergency_check(query.get("scenario", ["extreme_rain"])[0]))
+            return
+        if route == "/api/reports/operations":
+            self._execute(lambda: SERVICE.operations_report(query.get("scenario", ["moderate"])[0]))
+            return
+        if route == "/api/operations/overview":
+            self._json(SERVICE.operations_overview())
+            return
+        if route == "/api/operations/shift-handover":
+            self._execute(lambda: SERVICE.shift_handover(
+                query.get("outgoing", ["运行甲值"])[0], query.get("incoming", ["运行乙值"])[0],
+            ))
+            return
+        if route == "/api/supply/demand-forecast":
+            self._execute(lambda: SERVICE.supply_demand_forecast(
+                int(query.get("days", ["7"])[0]), float(query.get("temperature", ["26"])[0]),
+                float(query.get("rainfall", ["12"])[0]),
+            ))
+            return
+        if route == "/api/supply/plan":
+            self._json(SERVICE.supply_plan())
+            return
+        if route == "/api/supply/scenarios":
+            self._execute(lambda: SERVICE.compare_supply_plans(
+                float(query.get("available", ["185"])[0]), float(query.get("reserve", ["28"])[0]),
+                float(query.get("maximum_release", ["165"])[0]),
+            ))
+            return
+        if route == "/api/supply/dashboard":
+            self._execute(lambda: SERVICE.supply_dashboard(int(query.get("days", ["7"])[0])))
+            return
+        if route == "/api/incidents":
+            self._execute(lambda: SERVICE.list_incidents(
+                query.get("state", [None])[0], query.get("level", [None])[0],
+            ))
+            return
+        if route == "/api/incidents/dashboard":
+            self._json(SERVICE.incident_dashboard())
+            return
+        if route.startswith("/api/incidents/"):
+            incident_id = route.rsplit("/", 1)[-1]
+            self._execute(lambda: SERVICE.repository.get_incident(incident_id).to_dict())
+            return
         if route == "/api/audit":
             limit = query.get("limit", ["50"])[0]
             self._execute(lambda: SERVICE.audit_log(int(limit)))
@@ -172,6 +227,35 @@ class Handler(SimpleHTTPRequestHandler):
         if route == "/api/work-orders":
             self._execute(lambda: SERVICE.create_work_order(self._payload()), HTTPStatus.CREATED)
             return
+        if route == "/api/inspections":
+            self._execute(lambda: SERVICE.create_inspection_task(self._payload()), HTTPStatus.CREATED)
+            return
+        if route == "/api/supply/plan":
+            self._execute(lambda: SERVICE.supply_plan(self._payload()), HTTPStatus.CREATED)
+            return
+        if route == "/api/incidents":
+            self._execute(lambda: SERVICE.create_incident(self._payload()), HTTPStatus.CREATED)
+            return
+        if route.startswith("/api/incidents/") and route.endswith("/transition"):
+            incident_id = route.split("/")[-2]
+            self._execute(lambda: SERVICE.transition_incident(incident_id, self._payload()))
+            return
+        if route.startswith("/api/incidents/") and "/actions/" in route:
+            parts = route.split("/")
+            self._execute(lambda: SERVICE.complete_incident_action(parts[3], parts[5], self._payload()))
+            return
+        if route.startswith("/api/incidents/") and route.endswith("/resources"):
+            incident_id = route.split("/")[-2]
+            self._execute(lambda: SERVICE.dispatch_incident_resource(incident_id, self._payload()), HTTPStatus.CREATED)
+            return
+        if route.startswith("/api/inspections/") and route.endswith("/transition"):
+            task_id = route.split("/")[-2]
+            self._execute(lambda: SERVICE.transition_inspection_task(task_id, self._payload()))
+            return
+        if route.startswith("/api/inspections/") and "/points/" in route:
+            parts = route.split("/")
+            self._execute(lambda: SERVICE.record_inspection_point(parts[3], parts[5], self._payload()))
+            return
         if route == "/api/meetings":
             self._execute(lambda: SERVICE.create_meeting(self._payload()), HTTPStatus.CREATED)
             return
@@ -202,8 +286,14 @@ class Handler(SimpleHTTPRequestHandler):
 def main() -> None:
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
-    host, port = "127.0.0.1", 8000
-    print(f"澜境水利数字孪生 2.1 已启动：http://{host}:{port}")
+    host = os.environ.get("WATER_TWIN_HOST", "127.0.0.1")
+    try:
+        port = int(os.environ.get("WATER_TWIN_PORT", "8000"))
+    except ValueError as exc:
+        raise SystemExit("WATER_TWIN_PORT 必须是有效端口号") from exc
+    if not 1 <= port <= 65535:
+        raise SystemExit("WATER_TWIN_PORT 必须位于 1—65535")
+    print(f"澜境水利数字孪生 2.3 已启动：http://{host}:{port}")
     print("按 Ctrl+C 停止服务")
     try:
         ThreadingHTTPServer((host, port), Handler).serve_forever()

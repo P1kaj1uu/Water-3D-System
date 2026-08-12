@@ -60,6 +60,150 @@ body::before {
   opacity: 0.35;
 }
 
+.api-panel-dialog {
+  width: min(780px, 92vw);
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--line-bright);
+  background: #081921;
+  color: var(--text);
+  box-shadow: 0 24px 90px #000b;
+}
+.api-panel-dialog::backdrop {
+  background: rgba(2, 9, 13, 0.78);
+  backdrop-filter: blur(4px);
+}
+.api-panel-shell > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, rgba(74, 216, 210, 0.09), transparent);
+}
+.api-panel-shell header small {
+  color: var(--cyan);
+  letter-spacing: 0.12em;
+}
+.api-panel-shell h3 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.api-panel-shell header button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 25px;
+}
+.api-panel-content {
+  padding: 20px 22px 24px;
+  overflow: auto;
+  max-height: 72vh;
+}
+.api-kpis,
+.api-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.api-kpis > div,
+.api-stat {
+  padding: 13px;
+  border: 1px solid var(--line);
+  background: rgba(9, 35, 43, 0.72);
+}
+.api-kpis small,
+.api-stat small {
+  display: block;
+  color: var(--muted);
+}
+.api-kpis b,
+.api-stat b {
+  display: block;
+  margin: 5px 0;
+  color: var(--cyan-soft);
+  font: 600 23px var(--condensed);
+}
+.api-kpis span,
+.api-stat span {
+  color: #78959c;
+  font-size: 11px;
+}
+.api-recommendation {
+  padding: 12px 14px;
+  border-left: 2px solid var(--cyan);
+  background: rgba(74, 216, 210, 0.07);
+  color: #bbd7d6;
+}
+.api-section-title {
+  margin: 18px 0 8px;
+  color: var(--cyan-soft);
+  font-weight: 600;
+}
+.api-data-list {
+  border-top: 1px solid var(--line);
+}
+.api-data-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 5px;
+  border-bottom: 1px solid var(--line);
+}
+.api-data-row span b,
+.api-data-row span small {
+  display: block;
+}
+.api-data-row span small {
+  color: var(--muted);
+  margin-top: 3px;
+}
+.api-data-row strong {
+  color: var(--cyan-soft);
+  text-align: right;
+}
+.api-data-row em {
+  color: var(--amber);
+  text-align: right;
+  font-style: normal;
+  font-size: 11px;
+}
+.api-handover-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.api-handover-head b {
+  font-size: 17px;
+}
+.api-handover-head i {
+  color: var(--cyan);
+}
+.api-handover-head span {
+  margin-left: auto;
+  color: var(--muted);
+}
+.api-check-list {
+  display: grid;
+  gap: 7px;
+}
+.api-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid var(--line);
+}
+.api-check span {
+  flex: 1;
+}
+.api-check em {
+  color: var(--amber);
+  font-style: normal;
+  font-size: 10px;
+}
+
 .boot-screen {
   position: fixed;
   inset: 0;

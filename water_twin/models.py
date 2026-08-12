@@ -34,6 +34,26 @@ class CommandState(str, Enum):
     REJECTED = "rejected"
 
 
+class InspectionState(str, Enum):
+    PLANNED = "planned"
+    ASSIGNED = "assigned"
+    RUNNING = "running"
+    PAUSED = "paused"
+    REVIEWING = "reviewing"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class IncidentState(str, Enum):
+    REPORTED = "reported"
+    VERIFIED = "verified"
+    RESPONDING = "responding"
+    CONTROLLED = "controlled"
+    RECOVERING = "recovering"
+    CLOSED = "closed"
+    FALSE_ALARM = "false_alarm"
+
+
 @dataclass(slots=True)
 class TimePoint:
     timestamp: datetime
@@ -271,6 +291,156 @@ class WorkOrder:
         payload["created_at"] = self.created_at.isoformat(timespec="seconds")
         payload["due_at"] = self.due_at.isoformat(timespec="seconds")
         return payload
+
+
+@dataclass(slots=True)
+class InspectionPoint:
+    point_id: str
+    name: str
+    asset_id: str
+    method: str
+    required: bool = True
+    status: str = "pending"
+    finding: str = ""
+    severity: str = "normal"
+    measured_value: float | None = None
+    measured_unit: str = ""
+    checked_at: datetime | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = asdict(self)
+        payload["checked_at"] = (
+            self.checked_at.isoformat(timespec="seconds") if self.checked_at else None
+        )
+        return payload
+
+
+@dataclass(slots=True)
+class InspectionTask:
+    task_id: str
+    title: str
+    route_code: str
+    assignee: str
+    vehicle: str
+    state: InspectionState
+    priority: str
+    planned_start: datetime
+    deadline: datetime
+    points: list[InspectionPoint]
+    created_by: str
+    created_at: datetime = field(default_factory=datetime.now)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    weather_limit: str = "风力不高于 5 级，能见度不低于 1km"
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def progress(self) -> int:
+        if not self.points:
+            return 0
+        checked = sum(point.status == "checked" for point in self.points)
+        return round(checked / len(self.points) * 100)
+
+    @property
+    def defect_count(self) -> int:
+        return sum(point.severity != "normal" for point in self.points)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "title": self.title,
+            "route_code": self.route_code,
+            "assignee": self.assignee,
+            "vehicle": self.vehicle,
+            "state": self.state.value,
+            "priority": self.priority,
+            "planned_start": self.planned_start.isoformat(timespec="seconds"),
+            "deadline": self.deadline.isoformat(timespec="seconds"),
+            "points": [point.to_dict() for point in self.points],
+            "created_by": self.created_by,
+            "created_at": self.created_at.isoformat(timespec="seconds"),
+            "started_at": self.started_at.isoformat(timespec="seconds") if self.started_at else None,
+            "finished_at": self.finished_at.isoformat(timespec="seconds") if self.finished_at else None,
+            "weather_limit": self.weather_limit,
+            "notes": list(self.notes),
+            "progress": self.progress,
+            "defect_count": self.defect_count,
+        }
+
+
+@dataclass(slots=True)
+class IncidentAction:
+    action_id: str
+    title: str
+    owner: str
+    deadline_minutes: int
+    mandatory: bool = True
+    status: str = "pending"
+    result: str = ""
+    completed_by: str | None = None
+    completed_at: datetime | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        payload = asdict(self)
+        payload["completed_at"] = (
+            self.completed_at.isoformat(timespec="seconds") if self.completed_at else None
+        )
+        return payload
+
+
+@dataclass(slots=True)
+class Incident:
+    incident_id: str
+    title: str
+    incident_type: str
+    level: str
+    source: str
+    location: str
+    description: str
+    reporter: str
+    commander: str
+    state: IncidentState
+    occurred_at: datetime
+    reported_at: datetime
+    actions: list[IncidentAction]
+    resources: list[dict[str, Any]] = field(default_factory=list)
+    timeline: list[dict[str, str]] = field(default_factory=list)
+    controlled_at: datetime | None = None
+    closed_at: datetime | None = None
+    review_conclusion: str = ""
+
+    @property
+    def progress(self) -> int:
+        if not self.actions:
+            return 0
+        completed = sum(action.status in {"completed", "skipped"} for action in self.actions)
+        return round(completed / len(self.actions) * 100)
+
+    @property
+    def overdue_actions(self) -> int:
+        elapsed = (datetime.now() - self.reported_at).total_seconds() / 60
+        return sum(
+            action.status == "pending" and elapsed > action.deadline_minutes
+            for action in self.actions
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "incident_id": self.incident_id, "title": self.title,
+            "incident_type": self.incident_type, "level": self.level,
+            "source": self.source, "location": self.location,
+            "description": self.description, "reporter": self.reporter,
+            "commander": self.commander, "state": self.state.value,
+            "occurred_at": self.occurred_at.isoformat(timespec="seconds"),
+            "reported_at": self.reported_at.isoformat(timespec="seconds"),
+            "actions": [action.to_dict() for action in self.actions],
+            "resources": [dict(item) for item in self.resources],
+            "timeline": [dict(item) for item in self.timeline],
+            "controlled_at": self.controlled_at.isoformat(timespec="seconds") if self.controlled_at else None,
+            "closed_at": self.closed_at.isoformat(timespec="seconds") if self.closed_at else None,
+            "review_conclusion": self.review_conclusion,
+            "progress": self.progress, "overdue_actions": self.overdue_actions,
+        }
 
 
 @dataclass(slots=True)
